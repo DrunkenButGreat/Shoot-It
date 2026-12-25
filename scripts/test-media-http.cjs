@@ -33,7 +33,10 @@ async function main() {
   assert.equal(await visible.text(),'preview-only')
   assert.match(visible.headers.get('cache-control'),/private.*no-store/)
   assert.equal((await get(url)).status,403)
-  cookie=(await get(proofUrl)).headers.get('set-cookie').split(';')[0]
+  const proof=await get(proofUrl)
+  assert.equal(proof.status,200)
+  cookie=proof.headers.getSetCookie().find(c=>c.startsWith('shootit_proof='))?.split(';')[0]
+  assert.ok(cookie,'Missing shootit_proof cookie for guest rating')
   assert.equal((await rate()).status,200)
   assert.equal((await get('/p/media-smoke/selection')).status,200)
   await db.project.update({where:{id:project.id},data:{allowSelectionDownload:true}})
