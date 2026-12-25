@@ -1,5 +1,9 @@
 # Agent
 
+- **Mandatory skills for every task**
+  - Always use both Ponytail (`ponytail:ponytail`) and UI UX Pro Max (`ui-ux-pro-max`), even for tasks with no UI changes.
+  - Read both `SKILL.md` files before starting work. Use Ponytail to keep the solution as small as possible while meeting all requirements. Use UI UX Pro Max to assess user impact and guide any interface changes.
+
 - **Versioning**
   - Respect Semantic Versioning and update the `package.json` accordingly before each commit.
   - Maintain the `CHANGELOG.md` for every release version, documenting all notable changes (Added, Changed, Fixed, Removed).
