@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Additive migrations recognize existing model roles and preserve studio settings, existing applications and project permissions. The Compose app now reads optional reCAPTCHA and SMTP configuration.
 
 ### Fixed
+- Label published app and updater images with the package version. The app image previously reported 1.22.3 in its Docker metadata.
 - Prevent reopening a withdrawn application and sending rejection notices for withdrawals.
 
 ## [1.30.3] - 2026-12-25

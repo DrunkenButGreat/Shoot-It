@@ -35,7 +35,7 @@ jobs:
       - run: npm ci
       - run: npm run db:generate
       - run: npm run test:updater
-      - run: node scripts/test-release-workflow.cjs
+      - run: npm run test:release
       - run: npm run test:migrations
       - run: npm run test:registration
       - run: npm run test:pocket-id
@@ -68,6 +68,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
+          node -p '"version=" + require("./package.json").version' >> "$GITHUB_OUTPUT"
           if [ "$GITHUB_EVENT_NAME" = release ]; then
             IMAGE_DIGEST=sha256:$(printf '%064d' 0) python3 scripts/release-manifest.py > /dev/null
             printf 'tags=ghcr.io/drunkenbutgreat/shoot-it:%s\n' "${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
@@ -92,6 +93,7 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/DrunkenButGreat/Shoot-It
             org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.release.outputs.version }}
       - name: Build and push updater container
         id: build-updater
         uses: docker/build-push-action@v5
@@ -103,6 +105,7 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/DrunkenButGreat/Shoot-It
             org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.release.outputs.version }}
       - name: Verify published image with disposable data
         env:
           TEST_IMAGE: ghcr.io/drunkenbutgreat/shoot-it@${{ steps.build.outputs.digest }}

@@ -114,7 +114,7 @@ Checks:
 
 ```sh
 npm run test:updater
-node scripts/test-release-workflow.cjs
+npm run test:release
 TEST_DATABASE_URL=postgresql://.../shootit_update_test npm run test:migrations
 sh scripts/test-image.sh <app-image>
 python3 scripts/test-container-updater.py <app-image> <updater-image>

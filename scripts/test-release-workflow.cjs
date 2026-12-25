@@ -19,6 +19,20 @@ assert.equal(yaml.load(fs.readFileSync('docker-compose.yml', 'utf8')).services.a
   '${SHOOT_IT_IMAGE:-ghcr.io/drunkenbutgreat/shoot-it:latest}')
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'shootit-release-'))
 try {
+  const version = require('../package.json').version
+  const output = path.join(temp, 'output')
+  const release = spawnSync('sh', ['-eu', '-c', steps.find(step => step.id === 'release').run], {
+    env: { ...process.env, GITHUB_EVENT_NAME: 'release', RELEASE_TAG: 'v' + version, GITHUB_OUTPUT: output, PYTHONDONTWRITEBYTECODE: '1' },
+    encoding: 'utf8',
+  })
+  assert.equal(release.status, 0, release.stderr)
+  assert.deepEqual(fs.readFileSync(output, 'utf8').trim().split('\n'), [
+    'version=' + version, 'tags=ghcr.io/drunkenbutgreat/shoot-it:' + version,
+    'updater_tags=ghcr.io/drunkenbutgreat/shoot-it-updater:' + version,
+  ])
+  for (const id of ['build', 'build-updater']) {
+    assert.ok(steps.find(step => step.id === id).with.labels.includes('org.opencontainers.image.version=${{ steps.release.outputs.version }}'))
+  }
   fs.writeFileSync(path.join(temp, 'gh'), '#!/bin/sh\n[ "$API_FAILURE" != 1 ] || exit 1\nprintf "%s\\n" "$LATEST_TAG"\n', { mode: 0o755 })
   fs.writeFileSync(path.join(temp, 'docker'), '#!/bin/sh\nprintf "%s\\n" "$*"\n', { mode: 0o755 })
   const env = { ...process.env, PATH: `${temp}:${process.env.PATH}`, RELEASE_TAG: 'v1.12.0', IMAGE_DIGEST: `sha256:${'a'.repeat(64)}`, UPDATER_DIGEST: `sha256:${'b'.repeat(64)}` }

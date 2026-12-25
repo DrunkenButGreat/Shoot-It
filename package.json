@@ -20,6 +20,7 @@
     "db:deploy": "node scripts/migrate.cjs deploy",
     "db:baseline": "node scripts/migrate.cjs baseline",
     "test:updater": "python3 scripts/test-updater.py && python3 scripts/test-container-update.py",
+    "test:release": "node scripts/test-release-workflow.cjs",
     "test:migrations": "node scripts/test-migrations.cjs",
     "test:design": "node scripts/test-design.cjs",
     "test:workspace": "node scripts/test-workspace-features.cjs",
