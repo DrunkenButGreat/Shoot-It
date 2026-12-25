@@ -1,86 +1,69 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/auth'
-import prisma from '@/lib/prisma'
-import { z } from 'zod'
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/auth";
+import prisma from "@/lib/prisma";
+import { z } from "zod";
+import { modelFieldsSchema } from "@/lib/model-fields";
+import { getOwnProfile } from "@/lib/user-profile";
 
 const profileSchema = z.object({
-    name: z.string().min(1, 'Name is required'),
-    phone: z.string().optional().nullable(),
-    role: z.string().optional().nullable(),
-    bio: z.string().optional().nullable(),
-    brandingColor: z.string().optional().nullable(),
-    brandingImage: z.string().optional().nullable(),
-})
+  name: z.string().trim().min(1),
+  phone: z.string().optional().nullable(),
+  role: z.string().optional().nullable(),
+  bio: z.string().optional().nullable(),
+  brandingColor: z.string().optional().nullable(),
+  brandingImage: z.string().optional().nullable(),
+  profileType: z.enum(["STUDIO", "MODEL"]).optional(),
+  modelData: modelFieldsSchema.optional(),
+  listedAsModel: z.boolean().optional(),
+});
 
 export async function GET() {
-    try {
-        const session = await auth()
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-        }
-
-        const user = await prisma.user.findUnique({
-            where: { id: session.user.id },
-            select: {
-                name: true,
-                email: true,
-                phone: true,
-                role: true,
-                bio: true,
-                brandingColor: true,
-                brandingImage: true,
-            },
-        })
-
-        if (!user) {
-            return NextResponse.json({ error: 'User not found' }, { status: 404 })
-        }
-
-        return NextResponse.json(user)
-    } catch (error) {
-        console.error('Error fetching profile:', error)
-        return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
-    }
+  const id = (await auth())?.user?.id;
+  if (!id) return new NextResponse(null, { status: 401 });
+  const user = await getOwnProfile(id);
+  if (!user) return new NextResponse(null, { status: 404 });
+  return NextResponse.json(user, {
+    headers: { "Cache-Control": "private, no-store" },
+  });
 }
 
 export async function PUT(request: NextRequest) {
-    try {
-        const session = await auth()
-        if (!session?.user?.id) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-        }
+  const id = (await auth())?.user?.id;
+  if (!id) return new NextResponse(null, { status: 401 });
+  const parsed = profileSchema.safeParse(
+    await request.json().catch(() => null),
+  );
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid input data", details: parsed.error.issues },
+      { status: 400 },
+    );
+  }
 
-        const body = await request.json()
-        const validatedData = profileSchema.parse(body)
+  const { modelData, listedAsModel, ...profile } = parsed.data;
+  const { name, phone, role } = profile;
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id },
+      data: {
+        ...profile,
+        listedAsModel:
+          profile.profileType === "STUDIO"
+            ? false
+            : profile.profileType === "MODEL"
+              ? listedAsModel
+              : undefined,
+        ...(profile.profileType === "MODEL" && modelData ? { modelData } : {}),
+      },
+      select: { id: true },
+    }),
+    prisma.participant.updateMany({
+      // An email match alone can link a participant. Keep model contact updates
+      // inside the authorized profile views, away from shared project rosters.
+      where: { userId: id, user: { profileType: "STUDIO" } },
+      data: { name, phone, role },
+    }),
+  ]);
 
-        const user = await prisma.user.update({
-            where: { id: session.user.id },
-            data: {
-                name: validatedData.name,
-                phone: validatedData.phone,
-                role: validatedData.role,
-                bio: validatedData.bio,
-                brandingColor: validatedData.brandingColor,
-                brandingImage: validatedData.brandingImage,
-            },
-        })
-
-        // Also update all Participant entries for this user if they exist
-        await prisma.participant.updateMany({
-            where: { userId: session.user.id },
-            data: {
-                name: validatedData.name,
-                phone: validatedData.phone,
-                role: validatedData.role,
-            },
-        })
-
-        return NextResponse.json(user)
-    } catch (error) {
-        if (error instanceof z.ZodError) {
-            return NextResponse.json({ error: 'Invalid input data', details: error.issues }, { status: 400 })
-        }
-        console.error('Error updating profile:', error)
-        return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
-    }
+  return NextResponse.json({ id });
 }

@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useI18n } from "@/components/I18nProvider";
 
-import type { RegistrationMode } from "@prisma/client";
+import { ProfileTypePicker } from "./ProfileTypePicker";
+import type { ProfileType, RegistrationMode } from "@prisma/client";
 
 export default function SignupForm({ mode }: { mode: RegistrationMode }) {
   const { t } = useI18n();
+  const [profileType, setProfileType] = useState<ProfileType>("STUDIO");
   const [inviteCode, setInviteCode] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -34,6 +36,7 @@ export default function SignupForm({ mode }: { mode: RegistrationMode }) {
           email,
           password,
           inviteCode,
+          profileType,
         }),
       });
 
@@ -81,6 +84,7 @@ export default function SignupForm({ mode }: { mode: RegistrationMode }) {
 
       {mode !== "CLOSED" && (
         <form onSubmit={handleSubmit} className="space-y-4">
+          <ProfileTypePicker value={profileType} onChange={setProfileType} disabled={isLoading} />
           <div>
             <label
               htmlFor="name"

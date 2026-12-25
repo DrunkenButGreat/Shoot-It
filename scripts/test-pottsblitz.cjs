@@ -138,7 +138,12 @@ async function main() {
   const storageCalls = []
   const pageLoad = loader({
     '@/auth': { auth: async () => ({ user: { id: 'owner', email: 'owner@example.test' } }) },
-    '@/lib/prisma': { __esModule: true, default: { project: { findMany: async ({ where }) => {
+    '@/lib/prisma': { __esModule: true, default: {
+      user: { findUnique: async ({ where }) => {
+        assert.equal(where.id, 'owner')
+        return { profileType: 'MODEL' }
+      } },
+      project: { findMany: async ({ where }) => {
       assert.deepEqual(where.OR, [{ ownerId: 'owner' }, { access: { some: { userId: 'owner' } } }, { participants: { some: { email: 'owner@example.test' } } }])
       return ['owned', 'shared'].map(id => ({ ...project, id, ownerId: id === 'owned' ? 'owner' : 'someone-else',
         date: null, _count: { participants: 1, selectionImages: 2, resultImages: 3 }, moodboardLinks: [] }))
@@ -152,6 +157,7 @@ async function main() {
   })
   const page = await pageLoad('src/app/dashboard/page').default()
   const props = page.props.children.props
+  assert.equal(props.isModel, true)
   assert.deepEqual(storageCalls, [['owned'], ['shared']])
   assert.equal(props.storage.totalBytes, 1024)
   assert.deepEqual(props.storage.projects.map(item => item.id), ['owned'])

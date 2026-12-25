@@ -1,317 +1,248 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
+import { useI18n } from "@/components/I18nProvider";
 import { Button } from "@/components/ui/button";
-import { ExternalLink, Mail } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import type { CastingApplication, ModelListItem } from "@/lib/model-list";
+import { Ban, Search, Star } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
+import { useModelFilters } from "./ModelFilters";
+import { CastingCard, CastingPortrait } from "./CastingCard";
 
-interface ApplicationsContentProps {
-  projectId: string;
-  applications: any[];
-  dict: any;
-  locale: string;
-}
+type Row = CastingApplication | ModelListItem;
 
 export function ApplicationsContent({
   projectId,
-  applications: initialApplications,
-  dict,
-  locale,
-}: ApplicationsContentProps) {
-  const [tab, setTab] = useState("PENDING");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [applications, setApplications] = useState(initialApplications);
-  const [isLoading, setIsLoading] = useState<string | null>(null);
-
-  const handleUpdateStatus = async (applicationId: string, status: string) => {
-    setIsLoading(applicationId);
-    try {
-      const response = await fetch(
-        `/api/projects/${projectId}/applications/${applicationId}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status }),
-        },
-      );
-
-      if (response.ok) {
-        setApplications((apps) =>
-          apps.map((app) =>
-            app.id === applicationId ? { ...app, status } : app,
-          ),
-        );
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsLoading(null);
-    }
-  };
-
-  const handleDelete = async (applicationId: string) => {
-    if (!confirm(dict.common.areYouSure)) return;
-
-    setIsLoading(applicationId);
-    try {
-      const response = await fetch(
-        `/api/projects/${projectId}/applications/${applicationId}`,
-        {
-          method: "DELETE",
-        },
-      );
-
-      if (response.ok) {
-        setApplications((apps) =>
-          apps.filter((app) => app.id !== applicationId),
-        );
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsLoading(null);
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "PENDING":
-        return (
-          <Badge
-            variant="outline"
-            className="bg-yellow-50 text-yellow-700 border-yellow-200"
-          >
-            {dict.applications.pending}
-          </Badge>
-        );
-      case "ACCEPTED":
-        return (
-          <Badge
-            variant="outline"
-            className="bg-green-50 text-green-700 border-green-200"
-          >
-            {dict.applications.accepted}
-          </Badge>
-        );
-      case "REJECTED":
-        return (
-          <Badge
-            variant="outline"
-            className="bg-red-50 text-red-700 border-red-200"
-          >
-            {dict.applications.rejected}
-          </Badge>
-        );
-      case "WITHDRAWN":
-        return (
-          <Badge
-            variant="outline"
-            className="bg-gray-50 text-gray-700 border-gray-200"
-          >
-            {dict.applications.withdrawn}
-          </Badge>
-        );
-      default:
-        return null;
-    }
-  };
-
-  const filtered = applications.filter((app) => app.status === tab);
-  const current = filtered.find((app) => app.id === selectedId) || filtered[0];
+  applications,
+}: {
+  projectId: string;
+  applications: CastingApplication[];
+}) {
+  const { t } = useI18n();
   return (
-    <main className="space-y-6">
-      <div>
-        <h1 className="studio-page-title">
-          {dict.applications.manageApplications}
-        </h1>
-        <p className="studio-page-subtitle">
-          {dict.applications.retentionNote}
-        </p>
+    <main className="mx-auto max-w-[1500px] space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="studio-page-title">
+            {t("applications.manageApplications")}
+          </h1>
+          <p className="studio-page-subtitle">
+            {t("applications.retentionNote")}
+          </p>
+        </div>
+        <Button asChild variant="outline" className="bg-white">
+          <Link href="/dashboard/models">
+            <Star aria-hidden="true" />
+            {t("casting.title")}
+          </Link>
+        </Button>
       </div>
-      <div className="flex gap-2 overflow-x-auto border-b">
-        {[
-          ["PENDING", dict.applications.pending],
-          ["ACCEPTED", dict.applications.accepted],
-          ["REJECTED", dict.applications.rejected],
-          ["WITHDRAWN", dict.applications.withdrawn],
-        ].map(([status, label]) => (
-          <button
-            key={status}
-            onClick={() => {
-              setTab(status);
-              setSelectedId(null);
-            }}
-            className={`shrink-0 border-b-2 px-3 py-3 text-sm ${tab === status ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500"}`}
-          >
-            {label}{" "}
-            <span className="ml-1 rounded bg-slate-100 px-1.5 text-xs">
-              {applications.filter((app) => app.status === status).length}
-            </span>
-          </button>
-        ))}
+      <CastingList rows={applications} projectId={projectId} />
+    </main>
+  );
+}
+
+export function ModelListContent({ entries }: { entries: ModelListItem[] }) {
+  const filters = useModelFilters(entries);
+  return <CastingList rows={filters.filtered} filters={filters} />;
+}
+
+function CastingList({
+  rows,
+  projectId,
+  filters,
+}: {
+  rows: Row[];
+  projectId?: string;
+  filters?: ReturnType<typeof useModelFilters<ModelListItem>>;
+}) {
+  const { locale, t } = useI18n();
+  const tabs = projectId
+    ? ["PENDING", "ACCEPTED", "REJECTED", "WITHDRAWN"]
+    : ["ALL", "FAVORITE", "BLOCKED"];
+  const [tab, setTab] = useState(tabs[0]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+
+  function label(key: string) {
+    if (key === "ALL") return t("directory.all");
+    if (key === "FAVORITE") return t("casting.favorites");
+    if (key === "BLOCKED") return t("casting.blocked");
+    return t(`applications.${key.toLowerCase()}`);
+  }
+
+  const matchesTab = (row: Row, key: string) => {
+    if ("status" in row) return row.status === key;
+    return key === "ALL"
+      ? row.kind !== "BLOCKED" && Boolean(row.email || row.name)
+      : row.kind === key;
+  };
+  const search = query.trim().toLocaleLowerCase(locale);
+  const matches = rows
+    .filter((row) => matchesTab(row, tab))
+    .map((row) => {
+      const user = "user" in row ? row.user : null;
+      const email = user?.email || row.email;
+      const name =
+        user?.name ||
+        row.name ||
+        email ||
+        t(row.userId ? "directory.closed" : "casting.noName");
+      return { row, name, email };
+    })
+    .filter(({ row, name, email }) =>
+      [name, email, row.modelData?.city].some((value) =>
+        value?.toLocaleLowerCase(locale).includes(search),
+      ),
+    );
+  const current =
+    matches.find(({ row }) => row.id === selectedId) ?? matches[0];
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b">
+        <div
+          className={`grid w-full gap-1 sm:flex sm:w-auto sm:gap-2 ${projectId ? "grid-cols-2" : "grid-cols-3"}`}
+        >
+          {tabs.map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={tab === key}
+              onClick={() => {
+                setTab(key);
+                setSelectedId(null);
+              }}
+              className={`flex flex-wrap items-center justify-center gap-1.5 border-b-2 py-3 text-xs focus-visible:ring-inset sm:px-3 sm:text-sm ${tab === key ? "border-blue-600 font-medium text-blue-700" : "border-transparent text-slate-600 hover:text-slate-950"}`}
+            >
+              {label(key)}
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs tabular-nums">
+                {rows.filter((row) => matchesTab(row, key)).length}
+              </span>
+            </button>
+          ))}
+        </div>
+        <label className="relative mb-2 w-full sm:w-64">
+          <Search
+            aria-hidden="true"
+            className="absolute left-3 top-3 h-4 w-4 text-slate-400"
+          />
+          <span className="sr-only">{t("casting.search")}</span>
+          <Input
+            type="search"
+            className="pl-9"
+            placeholder={t("casting.search")}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
       </div>
+      {filters?.controls}
       {!current ? (
-        <div className="studio-panel p-12 text-center text-sm text-slate-500">
-          {dict.applications.noApplications}
+        <div
+          role="status"
+          className="studio-panel p-10 text-center text-sm text-slate-600"
+        >
+          {search || filters?.active
+            ? t("common.noResults")
+            : projectId
+              ? t("applications.noApplications")
+              : tab === "ALL"
+                ? t("directory.empty")
+                : tab === "FAVORITE"
+                  ? t("casting.noFavorites")
+                  : t("casting.noBlocked")}
         </div>
       ) : (
-        <div className="grid items-start gap-5 md:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)]">
-          <div className="space-y-2">
-            {filtered.map((app) => (
-              <button
-                key={app.id}
-                onClick={() => setSelectedId(app.id)}
-                className={`flex w-full items-center gap-3 rounded-lg border p-3 text-left ${current.id === app.id ? "border-blue-500 bg-blue-50" : "border-slate-200 bg-white"}`}
-              >
-                {app.user?.image || app.images?.[0]?.path ? (
-                  <img
-                    src={
-                      app.user?.image ||
-                      app.images?.[0]?.thumbnail ||
-                      app.images[0].path
-                    }
-                    alt=""
-                    className="h-12 w-12 rounded-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-200 text-sm">
-                    {(app.user?.name || app.name || "?").slice(0, 1)}
-                  </div>
-                )}
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">
-                    {app.user?.name || app.name}
+        <div className="grid min-w-0 items-start gap-5 md:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[310px_minmax(0,1fr)]">
+          <div className="flex min-w-0 snap-x gap-2 overflow-auto pb-2 md:grid md:max-h-[calc(100vh-15rem)] md:min-h-32 md:grid-cols-1 md:pr-1">
+            {matches.map(({ row, name }) => {
+              const selected = row.id === current.row.id;
+              const kind = "listEntry" in row ? row.listEntry?.kind : row.kind;
+              const { height, bust, waist, hips, city } = row.modelData ?? {};
+              const km = "kind" in row ? filters?.distance(row) : null;
+              return (
+                <button
+                  key={row.id}
+                  type="button"
+                  aria-pressed={selected}
+                  aria-controls="casting-details"
+                  onClick={() => setSelectedId(row.id)}
+                  className={`flex w-[min(90%,275px)] shrink-0 snap-start items-center gap-3 rounded-lg border p-2 text-left focus-visible:ring-inset md:w-full ${selected ? "border-blue-500 bg-blue-50" : "border-slate-200 bg-white hover:border-slate-400"}`}
+                >
+                  <span className="w-16 shrink-0 xl:w-20">
+                    <CastingPortrait images={row.images} name={name} />
                   </span>
-                  <span className="block text-xs text-slate-500">
-                    {app.role}
+                  <span className="min-w-0 flex-1 space-y-0.5 text-xs text-slate-600">
+                    <span className="flex items-center gap-1">
+                      <strong className="truncate text-sm text-slate-950">
+                        {name}
+                      </strong>
+                      {kind === "FAVORITE" && (
+                        <Star
+                          aria-label={t("common.favorite")}
+                          role="img"
+                          className="h-4 w-4 shrink-0 fill-amber-400 text-amber-700"
+                        />
+                      )}
+                      {kind === "BLOCKED" && (
+                        <Ban
+                          aria-label={t("casting.blocked")}
+                          role="img"
+                          className="h-4 w-4 shrink-0 text-red-700"
+                        />
+                      )}
+                    </span>
+                    <span className="block truncate">
+                      {[height && `${height} cm`, city]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                    {km != null && (
+                      <span className="block tabular-nums">
+                        {km.toLocaleString(locale, {
+                          maximumFractionDigits: 1,
+                        })}{" "}
+                        km
+                      </span>
+                    )}
+                    {(bust || waist || hips) && (
+                      <span
+                        className="block tabular-nums"
+                        title={t("casting.measurements")}
+                      >
+                        <span className="sr-only">
+                          {t("casting.measurements")}{" "}
+                        </span>
+                        {[bust, waist, hips]
+                          .map((value) => value || "–")
+                          .join(" / ")}{" "}
+                        cm
+                      </span>
+                    )}
+                    {"status" in row && (
+                      <span className="block truncate">
+                        {[
+                          row.role,
+                          new Date(row.createdAt).toLocaleDateString(locale),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    )}
                   </span>
-                  <span className="mt-1 block text-[10px] text-slate-400">
-                    {new Date(app.createdAt).toLocaleDateString(locale)}
-                  </span>
-                </span>
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
-          <article className="studio-panel overflow-hidden">
-            {current.images?.[0] && (
-              <a href={current.images[0].path} target="_blank" rel="noreferrer">
-                <img
-                  src={current.images[0].path}
-                  alt=""
-                  className="aspect-[16/7] w-full object-cover"
-                />
-              </a>
-            )}
-            {current.images?.length > 1 && (
-              <div className="flex gap-2 px-4 pt-3">
-                {current.images.slice(1).map((img: any) => (
-                  <a
-                    key={img.id}
-                    href={img.path}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="min-w-0 flex-1"
-                  >
-                    <img
-                      src={img.thumbnail || img.path}
-                      alt=""
-                      className="aspect-[4/3] w-full rounded object-cover"
-                    />
-                  </a>
-                ))}
-              </div>
-            )}
-            <div className="space-y-5 p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-bold">
-                    {current.user?.name || current.name}
-                  </h2>
-                  <p className="text-sm text-slate-500">{current.role}</p>
-                </div>
-                {getStatusBadge(current.status)}
-              </div>
-              <a
-                href={`mailto:${current.user?.email || current.email}`}
-                className="flex items-center gap-2 text-sm text-slate-500"
-              >
-                <Mail className="h-4 w-4" />
-                {current.user?.email || current.email}
-              </a>
-              <section>
-                <h3 className="mb-2 text-xs font-semibold">
-                  {dict.applications.message}
-                </h3>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
-                  {current.message}
-                </p>
-              </section>
-              <div className="flex flex-wrap gap-4">
-                {current.portfolioUrl && (
-                  <a
-                    href={current.portfolioUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-1 text-sm text-blue-600"
-                  >
-                    {dict.applications.viewPortfolio}
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
-                {current.instagramUrl && (
-                  <a
-                    href={`https://instagram.com/${current.instagramUrl.replace("@", "")}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-sm text-blue-600"
-                  >
-                    {current.instagramUrl}
-                  </a>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2 border-t pt-4">
-                {current.status !== "WITHDRAWN" && (
-                  <>
-                    {current.status !== "ACCEPTED" && (
-                      <Button
-                        className="flex-1"
-                        onClick={() =>
-                          handleUpdateStatus(current.id, "ACCEPTED")
-                        }
-                        disabled={isLoading === current.id}
-                      >
-                        {dict.applications.accept}
-                      </Button>
-                    )}
-                    {current.status !== "REJECTED" && (
-                      <Button
-                        variant="outline"
-                        className="flex-1"
-                        onClick={() =>
-                          handleUpdateStatus(current.id, "REJECTED")
-                        }
-                        disabled={isLoading === current.id}
-                      >
-                        {dict.applications.reject}
-                      </Button>
-                    )}
-                  </>
-                )}
-                {current.status !== "PENDING" && (
-                  <Button
-                    variant="ghost"
-                    className="text-red-600"
-                    onClick={() => handleDelete(current.id)}
-                    disabled={isLoading === current.id}
-                  >
-                    {dict.applications.delete}
-                  </Button>
-                )}
-              </div>
-            </div>
-          </article>
+          <CastingCard
+            {...current}
+            projectId={projectId}
+            categoryLabel={label(tab)}
+          />
         </div>
       )}
-    </main>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import prisma from '@/lib/prisma'
+import { canReadModelProfile } from '@/lib/model-list'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,10 +17,11 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ error: 'Email is required' }, { status: 400 })
         }
 
-        const user = await prisma.user.findUnique({
+        const account = await prisma.user.findUnique({
             where: { email },
             select: {
                 id: true,
+                profileType: true,
                 name: true,
                 phone: true,
                 role: true,
@@ -27,10 +29,13 @@ export async function GET(request: NextRequest) {
             },
         })
 
-        if (!user) {
+        if (!account || (account.profileType === 'MODEL' && account.id !== session.user.id &&
+            !await canReadModelProfile(session.user.id, account.id))) {
             return NextResponse.json({ found: false })
         }
 
+        const { profileType, ...user } = account
+        if (profileType === 'MODEL') user.role = 'Model'
         return NextResponse.json({ found: true, user })
     } catch (error) {
         console.error('Error checking user:', error)

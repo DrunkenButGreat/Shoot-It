@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma'
 import { canAccessProject } from '@/lib/permissions'
+import { canReadModelProfile } from '@/lib/model-list'
 
 const projectSelect = {
   id: true, ownerId: true, isPublic: true, showMoodboardPublicly: true,
@@ -20,6 +21,16 @@ export async function canReadUpload(url: string, userId?: string): Promise<boole
     ? `${url.slice(0, url.lastIndexOf('/') + 1)}${filename.slice(8, -5)}` : url
   const assetWhere = { OR: [{ path: originalUrl }, { thumbnail: url }] }
 
+  // Recheck the live profile grant for every file, including previews.
+  if (parts[0] === 'models') {
+    const modelId = parts[1]
+    if (!userId || !modelId || parts.length !== 3) return false
+    const image = await prisma.modelImage.findFirst({
+      where: { userId: modelId, OR: [{ path: url }, { thumbnail: url }] },
+      select: { id: true },
+    })
+    return !!image && (modelId === userId || await canReadModelProfile(userId, modelId))
+  }
   if (parts[0] === 'site') {
     return !!await prisma.siteSettings.findFirst({
       where: { id: 'global', OR: [{ landingImage: url }, { loginImage: url }, { signupImage: url }] },

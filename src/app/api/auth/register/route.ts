@@ -7,9 +7,10 @@ import bcrypt from "bcryptjs"
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, password, name, inviteCode } = registerSchema.parse(await request.json())
+    const { email, password, name, inviteCode, profileType } = registerSchema.parse(await request.json())
     const user = await createRegisteredUser({
-      email, name, password: await bcrypt.hash(password, 10),
+      email, name, password: await bcrypt.hash(password, 10), profileType,
+      role: profileType === "MODEL" ? "Model" : null,
     }, inviteCode)
     return NextResponse.json({ id: user.id }, { status: 201 })
   } catch (error) {

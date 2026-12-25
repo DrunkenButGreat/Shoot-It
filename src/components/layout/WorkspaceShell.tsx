@@ -36,10 +36,12 @@ export function WorkspaceShell({
   children,
   project,
   isAdmin = false,
+  isModel = false,
 }: {
   children: React.ReactNode;
   project?: ProjectNav;
   isAdmin?: boolean;
+  isModel?: boolean;
 }) {
   const pathname = usePathname();
   const [recentProjects, setRecentProjects] = useState<RecentProject[]>([]);
@@ -82,6 +84,9 @@ export function WorkspaceShell({
       exact: true,
     },
     { href: "/dashboard/moodboards", label: t("nav.moodboards"), icon: Images },
+    isModel
+      ? { href: "/dashboard/profile", label: t("modelProfile.title"), icon: UserRoundSearch }
+      : { href: "/dashboard/models", label: t("casting.title"), icon: Users },
   ];
   const projectLinks = project
     ? [
@@ -144,7 +149,7 @@ export function WorkspaceShell({
   const currentPage =
     projectLinks.find((link) => active(link.href, link.exact))?.label ||
     (pathname === "/dashboard/profile"
-      ? t("nav.settings")
+      ? t(isModel ? "modelProfile.title" : "nav.settings")
       : pathname === "/admin"
         ? t("admin.navigation")
         : globalLinks.find((link) => active(link.href, link.exact))?.label ||
@@ -157,7 +162,7 @@ export function WorkspaceShell({
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger className="mx-4 mb-4 flex min-h-10 shrink-0 items-center justify-between rounded-lg border border-white/10 px-3 text-sm text-white">
-          <span>{t("nav.myStudio")}</span>
+          <span>{t(isModel ? "modelProfile.overview" : "nav.myStudio")}</span>
           <ChevronDown className="h-4 w-4 text-slate-400" />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-52" align="start">
@@ -242,13 +247,13 @@ export function WorkspaceShell({
             {t("admin.navigation")}
           </Link>
         )}
-        <Link
+        {!isModel && <Link
           href="/dashboard/profile"
           className={`studio-nav-link ${pathname === "/dashboard/profile" ? "studio-nav-link-active" : ""}`}
         >
           <Settings className="h-[18px] w-[18px]" />
           {t("nav.settings")}
-        </Link>
+        </Link>}
         <p className="px-3 pt-3 text-[10px] text-slate-600">
           v{packageInfo.version.split("+")[0]}
         </p>
@@ -309,7 +314,7 @@ export function WorkspaceShell({
               href="/dashboard"
               className="hidden shrink-0 hover:text-blue-600 sm:block"
             >
-              {t("nav.myStudio")}
+              {t(isModel ? "modelProfile.overview" : "nav.myStudio")}
             </Link>
             <span className="hidden sm:block">/</span>
             {project && (

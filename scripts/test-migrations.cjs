@@ -36,6 +36,11 @@ async function main() {
     return { db, command }
   }
   async function removeNewSchema(db) {
+    await db.$executeRawUnsafe('DROP TABLE "ModelListEntry", "ModelImage", "Casting"')
+    await db.$executeRawUnsafe('ALTER TABLE "User" DROP COLUMN "modelData", DROP COLUMN "profileType", DROP COLUMN "listedAsModel"')
+    await db.$executeRawUnsafe('DROP TYPE "ProfileType", "ModelListKind"')
+    await db.$executeRawUnsafe('ALTER TABLE "ProjectApplication" DROP COLUMN "modelData", DROP COLUMN "usesModelProfile"')
+    await db.$executeRawUnsafe('ALTER TABLE "ApplicationImage" DROP COLUMN "isPola"')
     await db.$executeRawUnsafe('DROP TABLE "VersionApproval", "ResultVersion", "DeliveryLink", "PlanItem", "ProofNote", "ProofPick", "ProofList"')
     await db.$executeRawUnsafe('ALTER TABLE "SelectionImage" DROP COLUMN "editStatus"')
     await db.$executeRawUnsafe('ALTER TABLE "Project" DROP COLUMN "selectionTarget", DROP COLUMN "selectionDue", DROP COLUMN "isTemplate"')
@@ -78,6 +83,11 @@ async function main() {
     fresh.command([migrate, 'deploy'])
     // Recreate a 1.28 selection: one submitted heart, and a shared rating outside that submission.
     const project = await fresh.db.project.create({data:{ownerId:user.id,shortCode:'rated',name:'Upgrade'}})
+    const previous = await fresh.db.casting.create({data:{projectId:project.id,wasPublic:false,text:'Original brief'}})
+    await fresh.db.$executeRawUnsafe('ALTER TABLE "Casting" DROP COLUMN "budgetCents"')
+    await fresh.db.$executeRawUnsafe(`DELETE FROM "_prisma_migrations" WHERE migration_name='20261225140000_casting_budget'`)
+    fresh.command([migrate, 'deploy'])
+    assert.deepEqual(await fresh.db.casting.findUniqueOrThrow({where:{projectId:project.id}}), {...previous, budgetCents:null})
     const list = await fresh.db.proofList.create({data:{projectId:project.id,actor:'user:'+user.id,name:user.name,submittedAt:new Date()}})
     const [heart,other]=await Promise.all(['heart','other'].map(filename=>fresh.db.selectionImage.create({data:{filename,path:'/example',projectId:project.id}})))
     await fresh.db.proofPick.create({data:{listId:list.id,imageId:heart.id}})
@@ -94,12 +104,12 @@ async function main() {
 
     const legacy = database()
     legacy.command([cli, 'db', 'push', '--skip-generate'])
+    const old = await legacy.db.user.create({ data: { email: 'legacy@example.test', isAdmin: true } })
+    const later = await legacy.db.user.create({ data: { email: 'later-admin@example.test', role: ' Model ', isAdmin: true, createdAt: new Date('2099-01-01') } })
     await removeNewSchema(legacy.db)
     await legacy.db.$executeRawUnsafe('DROP TABLE "ProjectVisit", "SiteSettings"')
     await legacy.db.$executeRawUnsafe('ALTER TABLE "Project" DROP COLUMN "coverHidden", DROP COLUMN "coverPositionX", DROP COLUMN "coverPositionY"')
-    const old = await legacy.db.user.create({ data: { email: 'legacy@example.test', isAdmin: true } })
     await legacy.db.registrationSettings.create({ data: { id: 'global', mode: 'CLOSED' } })
-    const later = await legacy.db.user.create({ data: { email: 'later-admin@example.test', isAdmin: true, createdAt: new Date('2099-01-01') } })
     await legacy.db.$executeRawUnsafe('ALTER TABLE "User" DROP COLUMN "isOwner"')
     legacy.command([migrate, 'deploy'], false) // never silently baseline
     legacy.command([migrate, 'baseline'])
@@ -109,6 +119,8 @@ async function main() {
     assert.equal((await legacy.db.user.findUnique({ where: { id: later.id } })).isAdmin, true)
     assert.equal((await legacy.db.user.findUnique({ where: { id: later.id } })).isOwner, false)
     assert.equal((await legacy.db.registrationSettings.findUnique({ where: { id: 'global' } })).mode, 'CLOSED')
+    assert.equal((await legacy.db.user.findUniqueOrThrow({ where: { id: old.id } })).profileType, 'STUDIO')
+    assert.equal((await legacy.db.user.findUniqueOrThrow({ where: { id: later.id } })).profileType, 'MODEL')
     legacy.command([migrate, 'baseline'], false)
     legacy.command([migrate, 'upgrade']) // already-baselined installations skip legacy SQL
     assert.equal((await legacy.db.registrationSettings.findUnique({ where: { id: 'global' } })).mode, 'CLOSED')
@@ -116,10 +128,10 @@ async function main() {
 
     const before111 = database()
     before111.command([cli, 'db', 'push', '--skip-generate'])
+    await before111.db.user.create({ data: { email: 'before111@example.test' } })
     await removeNewSchema(before111.db)
     await before111.db.$executeRawUnsafe('DROP TABLE "ProjectVisit", "SiteSettings"')
     await before111.db.$executeRawUnsafe('ALTER TABLE "Project" DROP COLUMN "coverHidden", DROP COLUMN "coverPositionX", DROP COLUMN "coverPositionY"')
-    await before111.db.user.create({ data: { email: 'before111@example.test' } })
     for (const sql of ['DROP TABLE "RegistrationInvite"', 'DROP TABLE "RegistrationSettings"',
                        'DROP TYPE "RegistrationMode"', 'ALTER TABLE "User" DROP COLUMN "isAdmin", DROP COLUMN "isOwner"']) {
       await before111.db.$executeRawUnsafe(sql)

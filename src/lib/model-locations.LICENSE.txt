@@ -1,0 +1,19 @@
+Location data for Germany in model-locations.de.json
+
+© GeoNames, https://www.geonames.org/
+GeoNames Postal Code files, Germany, 25 December 2026
+https://download.geonames.org/export/zip/DE.zip
+https://download.geonames.org/export/zip/readme.txt
+
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/licenses/by/4.0/legalcode.en
+
+Shoot-It adapted the German extract for local radius searches. The adaptation
+filters out special business records, normalizes place names, adds regional
+qualifiers for Münster (Westfalen) and Halle (Saale), omits ambiguous names
+and averages the WGS84 latitude and longitude for each retained name and
+postal code. Coordinates are rounded to four decimal places.
+
+The source and this adaptation are provided as is, without any guarantee of
+accuracy, completeness or currency. They provide approximate locations only.

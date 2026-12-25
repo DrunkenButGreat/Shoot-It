@@ -49,6 +49,7 @@ async function main() {
     const a = await db.project.create({ data: { name: 'A', shortCode: `${schema}-a`, ownerId: owner.id } })
     const b = await db.project.create({ data: { name: 'B', shortCode: `${schema}-b`, ownerId: outsider.id } })
     await require('./test-studio.cjs')({ db, load, owner, outsider, a, b, params, request, signIn: user => { session = user ? { user } : null } })
+    await require('./test-model-profiles.cjs')({ db, load, owner, outsider, params, request, signIn: user => { session = user ? { user } : null } })
     await require('./test-planner.cjs')({ db, load, owner, outsider, a, b, params, request, signIn: user => { session = user ? { user } : null } })
     await require('./test-proof-flows.cjs')({ db, load, owner, outsider, params, request, signIn: user => { session = user ? { user } : null } })
     const { canAccessProject, canEditProject } = load('src/lib/permissions')

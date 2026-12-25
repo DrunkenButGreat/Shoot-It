@@ -57,6 +57,7 @@ async function validation() {
   assert.equal(oversized.error.issues.length, 1, 'Reject oversized constrained arrays before accumulating per-element issues')
   let writes = 0
   const db = {
+    $transaction: writes => Promise.all(writes),
     user: { update: async ({ data }) => { writes++; assert.equal(data.isAdmin, undefined); return data } },
     participant: { updateMany: async () => ({ count: 0 }) },
     moodboardGroup: { create: async ({ data }) => { writes++; assert.equal(data.isLibrary, true); return data } },

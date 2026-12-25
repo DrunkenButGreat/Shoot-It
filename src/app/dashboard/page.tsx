@@ -12,6 +12,7 @@ export default async function DashboardPage() {
   }
   const currentUserId = session.user.id
 
+  const user = await prisma.user.findUnique({ where: { id: currentUserId }, select: { profileType: true } })
   const projects = await prisma.project.findMany({
     where: {
       OR: [
@@ -58,7 +59,7 @@ export default async function DashboardPage() {
   }
 
   return (
-    <main><DashboardContent projects={projects.map(project => ({
+    <main><DashboardContent isModel={user?.profileType === "MODEL"} projects={projects.map(project => ({
       id: project.id,
       name: project.name,
       description: project.description,

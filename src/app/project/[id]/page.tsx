@@ -1,3 +1,5 @@
+import { CastingLaunch } from "@/components/applications/CastingLaunch";
+import { castingUrl } from "@/lib/casting";
 import { getParticipantPortrait } from "@/lib/participant-portrait";
 import { auth } from "@/auth";
 import { ProjectActions } from "@/components/projects/ProjectActions";
@@ -39,6 +41,7 @@ export default async function ProjectPage({
       where: { id },
       include: {
         owner: { select: { name: true, email: true } },
+        casting: { select: { code: true, text: true, budgetCents: true } },
         _count: {
           select: {
             moodboardLinks: true,
@@ -47,7 +50,7 @@ export default async function ProjectPage({
             selectionImages: true,
             resultFolders: true,
             resultImages: true,
-            applications: true,
+            applications: { where: { status: "PENDING" } },
             appointmentSlots: true,
           },
         },
@@ -143,7 +146,7 @@ export default async function ProjectPage({
       `/project/${id}/appointments`,
       CalendarDays,
     ]);
-  if (isOwner && (project.allowApplications || project._count.applications > 0))
+  if (isOwner)
     modules.push([
       dict.applications.manageApplications,
       `${project._count.applications} ${dict.applications.pending}`,
@@ -174,7 +177,19 @@ export default async function ProjectPage({
             )}
           </div>
         </div>
-        {isOwner && <ProjectActions project={{ ...project, brandingImage: hero ?? null }} />}
+        {isOwner && <div className="flex flex-col items-start gap-3 sm:items-end">
+          <ProjectActions project={{ ...project, brandingImage: hero ?? null }} />
+          {(project.casting || (!project.isArchived && !project.isTemplate)) && (
+            <CastingLaunch
+              projectId={id}
+              isPublic={project.isPublic}
+              inactive={project.isArchived || project.isTemplate}
+              initialText={project.casting?.text ?? null}
+              initialBudgetCents={project.casting?.budgetCents ?? null}
+              initialUrl={project.casting ? await castingUrl(project.shortCode,project.casting.code) : null}
+            />
+          )}
+        </div>}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_330px]">
@@ -274,7 +289,7 @@ export default async function ProjectPage({
               </div>
             </dl>
           </section>
-          <PublicLinkCard project={project as any} />
+          <PublicLinkCard project={{ shortCode: project.shortCode, isPublic: project.isPublic, owner: project.owner }} />
         </aside>
       </div>
     </main>

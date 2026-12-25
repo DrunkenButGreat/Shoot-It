@@ -94,6 +94,7 @@ export const selectionFolderSchema = z.object({
 })
 
 export const registerSchema = z.object({
+  profileType: z.enum(['STUDIO', 'MODEL']).default('STUDIO'),
   name: z.string().min(2).max(100),
   email: z.string().email(),
   password: z.string().min(6),

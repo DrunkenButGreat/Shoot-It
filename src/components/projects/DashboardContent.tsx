@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { CalendarDays, CheckCircle2, ChevronRight, FolderKanban, Search } from "lucide-react"
 import { ProjectCard } from "./ProjectCard"
@@ -30,7 +31,7 @@ export interface DashboardProject {
   isTemplate?: boolean
 }
 
-export function DashboardContent({ projects, storage }: { projects: DashboardProject[]; storage: StorageOverviewData }) {
+export function DashboardContent({ projects, storage, isModel = false }: { isModel?: boolean; projects: DashboardProject[]; storage: StorageOverviewData }) {
   const router = useRouter()
   const [tab, setTab] = useState<"active" | "archived">("active")
   const [query, setQuery] = useState("")
@@ -44,7 +45,9 @@ export function DashboardContent({ projects, storage }: { projects: DashboardPro
   return (
     <div className="mx-auto max-w-[1500px]">
       <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div><h1 className="studio-page-title">{t("dashboard.studioOverview")}</h1><p className="studio-page-subtitle">{t("dashboard.studioOverviewDescription")}</p></div>
+        <div><h1 className="studio-page-title">{t(isModel ? "modelProfile.overview" : "dashboard.studioOverview")}</h1><p className="studio-page-subtitle">{t(isModel ? "modelProfile.overviewHint" : "dashboard.studioOverviewDescription")}</p>
+          {isModel && <Link className="mt-2 inline-flex min-h-11 items-center gap-1 font-medium text-blue-700 hover:underline" href="/dashboard/profile">{t("modelProfile.title")} · {t("modelProfile.activity")} <ChevronRight className="h-4 w-4" aria-hidden /></Link>}
+        </div>
         <div className="space-y-2"><ProjectForm onSuccess={() => router.refresh()} />
           {!!templates.length && <details className="studio-panel p-3"><summary className="cursor-pointer">{t('proof.fromTemplate')}</summary>
             <form className="mt-3 grid gap-2" onSubmit={async e => {

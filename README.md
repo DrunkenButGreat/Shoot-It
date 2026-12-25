@@ -13,7 +13,7 @@ Optional Pocket ID sign-in can be configured in the administration UI. See the [
 
 PhotoShoot Organizer is a self-hosted platform designed specifically for photographers and creative teams to manage all aspects of photoshoots, from initial planning to final delivery.
 
-**Current version: 1.27.1.** See [CHANGELOG.md](CHANGELOG.md) for release changes and the [upgrade guide](deploy/UPDATES.md) for deployment and recovery.
+**Current version: 1.31.0.** See [CHANGELOG.md](CHANGELOG.md) for release changes and the [upgrade guide](deploy/UPDATES.md) for deployment and recovery.
 
 ## ✨ Features
 
@@ -73,6 +73,15 @@ PhotoShoot Organizer is a self-hosted platform designed specifically for photogr
   - Folder creation and management
   - Image upload to folders
   - Download capabilities
+
+### Casting calls and model profiles
+
+- **Project owners** can start a casting call on the project overview. The link opens the full public project page. Check which sections are public before confirming publication. Ending the call invalidates the link and returns previously private projects to private. The separate project setting for general applications stays unchanged.
+- **Compensation** is required when publishing or editing a casting call. Choose a fee in EUR per model for the entire shoot or an unpaid TfP shoot. Applicants can see the terms above the brief. Existing calls keep their original text and link until updated.
+- **Models** can choose their profile type at signup or under Profile. A model application needs a main pola, height, bust, waist and hips in cm. Daily rates in EUR are optional. Profile applications and favorites saved from them show the latest shared data. Switching to a studio profile hides the model photos and measurements.
+- **Studios** can open the model directory to search their applicants, favorites and profiles explicitly listed for studios. Opting out removes discovery access. Applications and favorites created from them are independent of that setting. A block applies only to future submissions to projects of that owner.
+- The radius filter estimates straight-line distances locally from German place names and postal codes using [adapted GeoNames data](src/lib/model-locations.LICENSE.txt). Use a postal code for ambiguous locations. The date filter requires availability for the entire requested period.
+- For **guest applications**, configure both `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY` for reCAPTCHA v3. Signed-in applicants can use their account without reCAPTCHA. To deliver email, configure the SMTP settings in `.env.example`. Set the public site URL in administration or `AUTH_URL` for copied links.
 
 ### Gallery controls and uploads
 

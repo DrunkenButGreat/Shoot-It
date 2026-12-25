@@ -31,7 +31,7 @@ export async function PATCH(
             ownerId: true,
           }
         },
-        user: true,
+        user: { select: { name: true, email: true } },
       }
     })
 
@@ -53,13 +53,18 @@ export async function PATCH(
         }
     }
 
-    const updated = await prisma.projectApplication.update({
-      where: { id: applicationId },
-      data: { 
+    // A withdrawn application cannot be reopened to regain access to the live profile.
+    const changed = await prisma.projectApplication.updateMany({
+      where: { id: applicationId, projectId, status: { not: 'WITHDRAWN' } },
+      data: {
           status,
           deletedAt: status === 'REJECTED' ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) : null
       }
     })
+
+    if (!changed.count) return new NextResponse(null, { status: 409 })
+    const updated = await prisma.projectApplication.findUnique({ where: { id: applicationId } })
+    if (status === 'WITHDRAWN') return NextResponse.json(updated)
 
     // If accepted, create a Participant
     if (status === 'ACCEPTED') {

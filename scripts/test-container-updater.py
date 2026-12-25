@@ -38,6 +38,7 @@ def main(app_image, updater_image):
                        for field in ['path', 'thumbnail']]
             indexes += [f'{model}_{kind}_name_key' for model in ['SelectionFolder', 'ResultFolder']
                         for kind in ['root', 'child']]
+            sql('DROP TABLE "ModelListEntry", "ModelImage", "Casting"; ALTER TABLE "User" DROP COLUMN "modelData", DROP COLUMN "profileType", DROP COLUMN "listedAsModel"; DROP TYPE "ProfileType", "ModelListKind"; ALTER TABLE "ProjectApplication" DROP COLUMN "modelData", DROP COLUMN "usesModelProfile"; ALTER TABLE "ApplicationImage" DROP COLUMN "isPola"; ')
             sql('DROP TABLE "VersionApproval", "ResultVersion", "DeliveryLink", "PlanItem", "ProofNote", "ProofPick", "ProofList"; ALTER TABLE "SelectionImage" DROP COLUMN "editStatus"; ALTER TABLE "Project" DROP COLUMN "selectionTarget", DROP COLUMN "selectionDue", DROP COLUMN "isTemplate"; '
                 'ALTER TABLE "SelectionImage" DROP COLUMN "capturedAt"; '
                 'DROP TABLE IF EXISTS "PocketIdSettings"; DROP TABLE IF EXISTS "FileCleanupJob"; '

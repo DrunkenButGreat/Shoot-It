@@ -15,7 +15,56 @@ model PocketIdSettings {
   clientSecret String?
 }
 
+enum ProfileType {
+  STUDIO
+  MODEL
+}
+
+enum ModelListKind {
+  FAVORITE
+  BLOCKED
+}
+
+model ModelImage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  isPrimary Boolean  @default(false)
+  path      String   @unique
+  thumbnail String?  @unique
+  createdAt DateTime @default(now())
+
+  @@index([userId, kind])
+}
+
+model ModelListEntry {
+  usesModelProfile Boolean          @default(false)
+  id            String              @id @default(cuid())
+  ownerId       String
+  owner         User                @relation("ModelListOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  kind          ModelListKind
+  userId        String?
+  user          User?               @relation("ListedModel", fields: [userId], references: [id], onDelete: Cascade)
+  email         String?
+  guestName     String?
+  applicationId String?
+  application   ProjectApplication? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  updatedAt     DateTime            @updatedAt
+
+  @@unique([ownerId, userId])
+  @@unique([ownerId, email])
+  @@index([applicationId])
+  @@index([userId])
+}
+
 model User {
+  listedAsModel        Boolean               @default(false)
+  profileType          ProfileType           @default(STUDIO)
+  modelData            Json?
+  modelImages          ModelImage[]
+  modelList            ModelListEntry[]      @relation("ModelListOwner")
+  listedBy             ModelListEntry[]      @relation("ListedModel")
   versionApprovals VersionApproval[]
   id                   String                @id @default(cuid())
   email                String                @unique
@@ -100,7 +149,18 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
+model Casting {
+  wasPublic Boolean
+  projectId String   @id
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  code      String   @unique @default(uuid())
+  text      String
+  /// EUR cents. Zero means an explicitly unpaid shoot, null is a legacy listing.
+  budgetCents Int?
+}
+
 model Project {
+  casting                  Casting?
   planItems PlanItem[]
   isTemplate               Boolean                @default(false)
   selectionTarget          Int?
@@ -490,6 +550,9 @@ model ResultFile {
 }
 
 model ProjectApplication {
+  usesModelProfile Boolean         @default(false)
+  modelData    Json?
+  listEntries  ModelListEntry[]
   id           String             @id @default(cuid())
   projectId    String
   userId       String?
@@ -512,6 +575,7 @@ model ProjectApplication {
 }
 
 model ApplicationImage {
+  isPola        Boolean            @default(false)
   id            String             @id @default(cuid())
   filename      String
   path          String

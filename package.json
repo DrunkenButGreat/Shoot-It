@@ -1,6 +1,6 @@
 {
   "name": "photoshoot-organizer",
-  "version": "1.30.3",
+  "version": "1.31.0",
   "private": true,
   "scripts": {
     "devdb": "docker compose up -d db && next dev --turbopack",
@@ -15,6 +15,7 @@
     "format": "prettier --write .",
     "admin:grant": "node --env-file=.env scripts/admin.cjs grant",
     "admin:revoke": "node --env-file=.env scripts/admin.cjs revoke",
+    "test:models": "node scripts/test-model-applications.cjs && node scripts/test-model-locations.cjs",
     "test:registration": "node scripts/test-registration.cjs",
     "db:deploy": "node scripts/migrate.cjs deploy",
     "db:baseline": "node scripts/migrate.cjs baseline",

@@ -1,349 +1,286 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
+import { useEffect, useRef, useState } from "react"
+import { CheckCircle2, ExternalLink, Loader2, RefreshCw, Send } from "lucide-react"
 import { useI18n } from "@/components/I18nProvider"
+import { ModelFieldsDetails, ModelFieldsForm } from "@/components/auth/ModelFieldsForm"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Loader2, Send, Upload, X, CheckCircle2 } from "lucide-react"
+import { hasRequiredMeasurements, isModelRole, type ModelFields } from "@/lib/model-fields"
+import type { OwnProfile } from "@/lib/user-profile"
+import { ApplicationPhotos, type PhotoSelection } from "./ApplicationPhotos"
 
 interface ApplicationFormProps {
   projectId: string
   projectName: string
-  initialData?: {
-    name?: string
-    email?: string
-  }
+  maxImages?: number
+  siteKey?: string
+  castingCode?: string
+  initialData?: { name?: string; email?: string }
 }
 
-export function ApplicationForm({ projectId, projectName, initialData }: ApplicationFormProps) {
+const emptyPhotos: PhotoSelection = { pola: null, additional: [] }
+
+async function captchaToken(siteKey?: string) {
+  const { grecaptcha } = window as Window & {
+    grecaptcha?: { execute: (key: string, params: { action: string }) => Promise<string> }
+  }
+  if (!siteKey || !grecaptcha) return ""
+  return grecaptcha.execute(siteKey, { action: "application" }).catch(() => "")
+}
+
+export function ApplicationForm({ projectId, projectName, initialData, siteKey, castingCode, maxImages = 10 }: ApplicationFormProps) {
   const { t } = useI18n()
-  const MAX_IMAGES = 10 // Could be dynamic if passed from props
+  const signedIn = !!initialData?.email
   const [open, setOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
-  const [isSuccess, setIsSuccess] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [success, setSuccess] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  
-  const [formData, setFormData] = useState({
-    name: initialData?.name || "",
-    email: initialData?.email || "",
-    role: "",
-    message: "",
-    portfolioUrl: "",
-    instagramUrl: "",
-  })
+  const [profile, setProfile] = useState<OwnProfile | null>(null)
+  const [model, setModel] = useState(!signedIn)
+  const [fields, setFields] = useState<ModelFields>({})
+  const [photos, setPhotos] = useState<PhotoSelection>(emptyPhotos)
+  const [otherPhotos, setOtherPhotos] = useState<PhotoSelection>(emptyPhotos)
+  const errorRef = useRef<HTMLParagraphElement>(null)
+  const [revision, setRevision] = useState(0)
+  const liveProfile = model && profile?.profileType === "MODEL"
+  const primary = liveProfile && profile.modelImages.find(image => image.kind === "POLA" && image.isPrimary)
+  const missingMeasurements = liveProfile && !hasRequiredMeasurements(profile.modelData)
+  const incomplete = liveProfile && (!primary || missingMeasurements)
 
-  const [files, setFiles] = useState<File[]>([])
-  const [previews, setPreviews] = useState<string[]>([])
-  const fileInputRef = useRef<HTMLInputElement>(null)
-
-  // Clean up object URLs to avoid memory leaks
   useEffect(() => {
-    return () => {
-      previews.forEach(url => URL.revokeObjectURL(url))
+    if (!open) return
+    if (!signedIn) {
+      if (siteKey && !document.getElementById("application-recaptcha")) {
+        const script = document.createElement("script")
+        script.id = "application-recaptcha"
+        script.src = `https://www.google.com/recaptcha/api.js?render=${siteKey}`
+        script.async = true
+        document.body.appendChild(script)
+      }
+      return
     }
-  }, [previews])
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const newFiles = Array.from(e.target.files)
-      
-      // Check max limit
-      if (files.length + newFiles.length > MAX_IMAGES) {
-        alert(t('applications.maxImagesError').replace('{count}', MAX_IMAGES.toString()))
-        return
+    const controller = new AbortController()
+    async function prefill() {
+      try {
+        const response = await fetch("/api/user/profile", { cache: "no-store", signal: controller.signal })
+        if (!response.ok) throw new Error()
+        const data: OwnProfile = await response.json()
+        if (controller.signal.aborted) return
+        setModel(data.profileType === "MODEL")
+        setProfile(data)
+      } catch {
+        if (!controller.signal.aborted) setError("profileError")
       }
+    }
+    prefill()
+    return () => controller.abort()
+  }, [open, signedIn, revision, siteKey])
 
-      // Check file sizes (10MB)
-      const MAX_SIZE = 10 * 1024 * 1024
-      const oversized = newFiles.find(f => f.size > MAX_SIZE)
-      if (oversized) {
-        alert(`${t('common.error')}: ${oversized.name} is too large (> 10MB)`)
-        return
-      }
+  useEffect(() => {
+    if (error) errorRef.current?.focus()
+  }, [error])
 
-      // Check file types
-      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
-      const invalidType = newFiles.find(f => !allowedTypes.includes(f.type))
-      if (invalidType) {
-        alert(`${t('common.error')}: ${invalidType.name} - Unsupported file type`)
-        return
-      }
-      
-      const combinedFiles = [...files, ...newFiles]
-      setFiles(combinedFiles)
-      
-      // Generate previews
-      const newPreviews = newFiles.map(file => URL.createObjectURL(file))
-      setPreviews([...previews, ...newPreviews])
+  function changeDialog(next: boolean) {
+    if (sending) return
+    setOpen(next)
+    if (!next) {
+      setError(null)
+      setProfile(null)
+      setSuccess(false)
+      setFields({})
+      setModel(!signedIn)
+      setPhotos(emptyPhotos)
+      setOtherPhotos(emptyPhotos)
     }
   }
 
-  const removeFile = (index: number) => {
-    const newFiles = [...files]
-    newFiles.splice(index, 1)
-    setFiles(newFiles)
-
-    const newPreviews = [...previews]
-    URL.revokeObjectURL(newPreviews[index])
-    newPreviews.splice(index, 1)
-    setPreviews(newPreviews)
-  }
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsLoading(true)
-    setError(null)
-
-    try {
-      // Get ReCAPTCHA token
-      let token = ""
-      if (process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) {
-        try {
-          // @ts-ignore
-          if (window.grecaptcha && window.grecaptcha.execute) {
-            // @ts-ignore
-            token = await window.grecaptcha.execute(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY, { action: 'application' })
-          } else {
-            console.warn("ReCAPTCHA not loaded yet")
-          }
-        } catch (recapErr) {
-          console.error("ReCAPTCHA error:", recapErr)
-        }
-      }
-
-      const submitData = new FormData()
-      submitData.append('name', formData.name)
-      submitData.append('email', formData.email)
-      submitData.append('role', formData.role)
-      submitData.append('message', formData.message)
-      submitData.append('portfolioUrl', formData.portfolioUrl)
-      submitData.append('instagramUrl', formData.instagramUrl)
-      submitData.append('recaptchaToken', token)
-
-      files.forEach((file) => {
-        submitData.append('images', file)
-      })
-
-      const response = await fetch(`/api/projects/${projectId}/applications`, {
-        method: 'POST',
-        body: submitData,
-      })
-
-      if (response.ok) {
-        setIsSuccess(true)
-        setTimeout(() => {
-          setOpen(false)
-          setIsSuccess(false)
-          setFormData({
-            name: initialData?.name || "",
-            email: initialData?.email || "",
-            role: "",
-            message: "",
-            portfolioUrl: "",
-            instagramUrl: "",
-          })
-          setFiles([])
-          setPreviews([])
-        }, 3000)
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (sending) return
+    const form = new FormData(event.currentTarget)
+    if (castingCode !== undefined) form.set("castingCode", castingCode)
+    if (model) {
+      form.set("role", "Model")
+      if (liveProfile) {
+        if (incomplete) return
+        form.set("usesModelProfile", "true")
       } else {
-        const data = await response.json()
-        setError(data.error || "Something went wrong")
+        if (!photos.pola) return setError("polaRequired")
+        if (!hasRequiredMeasurements(fields)) return setError("measurementsRequired")
+        form.set("modelData", JSON.stringify(fields))
+        form.set("pola", photos.pola)
       }
-    } catch (err: any) {
-      setError(err.message || "Something went wrong")
+    } else if (isModelRole(String(form.get("role")))) {
+      return setError("useModel")
+    }
+    for (const photo of (model ? photos : otherPhotos).additional) {
+      form.append("images", photo)
+    }
+
+    setSending(true)
+    setError(null)
+    try {
+      if (!signedIn) {
+        const token = await captchaToken(siteKey)
+        if (!token) return setError("captcha")
+        form.set("recaptchaToken", token)
+      }
+      const response = await fetch(`/api/projects/${projectId}/applications`, { method: "POST", body: form })
+      if (response.ok) setSuccess(true)
+      else setError((await response.json()).error || "submitError")
+    } catch {
+      setError("submitError")
     } finally {
-      setIsLoading(false)
+      setSending(false)
     }
   }
-
-  useEffect(() => {
-    // Load ReCAPTCHA script
-    if (open && typeof window !== 'undefined' && !window.hasOwnProperty('grecaptcha')) {
-      const script = document.createElement('script')
-      script.src = `https://www.google.com/recaptcha/api.js?render=${process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY}`
-      script.async = true
-      document.body.appendChild(script)
-    }
-  }, [open])
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={changeDialog}>
       <DialogTrigger asChild>
         <Button className="h-auto w-full gap-2 bg-blue-600 py-5 text-white hover:bg-blue-700">
-          <Send className="h-4 w-4" />
-          {t('applications.applyNow')}
+          <Send aria-hidden="true" />
+          {t("applications.applyNow")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
-        {isSuccess ? (
-          <div className="py-12 flex flex-col items-center justify-center text-center space-y-4">
-            <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center">
-              <CheckCircle2 className="h-10 w-10" />
-            </div>
-            <div className="space-y-2">
-              <h3 className="text-xl font-bold">{t('applications.successTitle')}</h3>
-              <p className="text-gray-500">{t('applications.successMessage')}</p>
-            </div>
-          </div>
+      <DialogContent className="max-h-[90dvh] w-[calc(100%-1rem)] overflow-y-auto p-4 [overflow-wrap:anywhere] sm:max-w-2xl sm:p-6">
+        <DialogHeader className="pr-6">
+          {success && <CheckCircle2 className="mb-2 h-10 w-10 text-green-600" aria-hidden="true" />}
+          <DialogTitle>{success ? t("applications.successTitle") : `${t("applications.applyFor")} ${projectName}`}</DialogTitle>
+          <DialogDescription>
+            {success ? t("modelApply.received") : t("applications.formDescription")}
+          </DialogDescription>
+        </DialogHeader>
+        {success ? (
+          <Button type="button" onClick={() => changeDialog(false)}>{t("common.close")}</Button>
+        ) : signedIn && !profile ? (
+          <p role="status">{t(error ? "modelApply.profileError" : "auth.loadingProfile")}</p>
         ) : (
-          <>
-            <DialogHeader>
-              <DialogTitle>{t('applications.applyFor')} {projectName}</DialogTitle>
-              <DialogDescription>
-                {t('applications.formDescription')}
-              </DialogDescription>
-            </DialogHeader>
-
-            <form onSubmit={handleSubmit} className="space-y-4 pt-4">
-              <div className="grid grid-cols-2 gap-4">
+          <form onSubmit={submit} className="min-w-0 space-y-4">
+            {!signedIn && !siteKey && (
+              <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{t("modelApply.unavailable")}</p>
+            )}
+            <fieldset disabled={sending} className="min-w-0 space-y-5 [&_input:not([type=radio])]:min-h-11">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="name">{t('applications.name')}</Label>
-                  <Input
-                    id="name"
-                    required
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  />
+                  <Label htmlFor="apply-name">{t("applications.name")} *</Label>
+                  <Input id="apply-name" name="name" required maxLength={100} autoComplete="name"
+                    className="read-only:bg-slate-50" readOnly={!!profile?.name} defaultValue={profile?.name || initialData?.name || ""} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="email">{t('applications.email')}</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    required
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  />
+                  <Label htmlFor="apply-email">{t("applications.email")} *</Label>
+                  <Input id="apply-email" name="email" type="email" required maxLength={320} autoComplete="email"
+                    className="read-only:bg-slate-50" readOnly={signedIn} defaultValue={profile?.email || initialData?.email || ""} />
                 </div>
               </div>
 
-              {!process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY && (
-                <div className="p-3 rounded-lg bg-amber-50 text-amber-700 text-[10px] border border-amber-100 italic">
-                  {t('applications.recaptchaMissingPublicWarning')}
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">{t("applications.role")}</legend>
+                <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+                  {[true, false].map(choice => (
+                    <label key={String(choice)} className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg p-2 text-sm font-medium ${model === choice ? "bg-white text-blue-700 shadow-sm" : "text-slate-600"}`}>
+                      <input type="radio" name="applyAs" checked={model === choice}
+                        onChange={() => { setModel(choice); setError(null) }} />
+                      {t(choice ? "modelApply.model" : "modelApply.other")}
+                    </label>
+                  ))}
                 </div>
-              )}
+                {!model && (
+                  <div className="mt-3 space-y-2">
+                    <Label htmlFor="apply-role">{t("applications.role")} *</Label>
+                    <Input id="apply-role" name="role" required maxLength={100} placeholder={t("modelApply.otherPlaceholder")} />
+                  </div>
+                )}
+              </fieldset>
 
-              <div className="space-y-2">
-                <Label htmlFor="role">{t('applications.role')}</Label>
-                <Input
-                  id="role"
-                  required
-                  placeholder={t('applications.rolePlaceholder')}
-                  value={formData.role}
-                  onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="message">{t('applications.message')}</Label>
-                <Textarea
-                  id="message"
-                  rows={4}
-                  placeholder={t('applications.messagePlaceholder')}
-                  value={formData.message}
-                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="portfolioUrl">{t('applications.portfolioUrl')}</Label>
-                  <Input
-                    id="portfolioUrl"
-                    placeholder="https://..."
-                    value={formData.portfolioUrl}
-                    onChange={(e) => setFormData({ ...formData, portfolioUrl: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="instagramUrl">{t('applications.instagramUrl')}</Label>
-                  <Input
-                    id="instagramUrl"
-                    placeholder="@username"
-                    value={formData.instagramUrl}
-                    onChange={(e) => setFormData({ ...formData, instagramUrl: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label>{t('applications.portfolioImages')}</Label>
-                <div 
-                  onClick={() => fileInputRef.current?.click()}
-                  className="border-2 border-dashed border-gray-200 rounded-xl p-4 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50/50 transition-all"
-                >
-                  <Upload className="h-6 w-6 text-gray-400 mx-auto mb-2" />
-                  <p className="text-xs font-medium text-gray-600">{t('applications.uploadImages')}</p>
-                  <p className="text-[10px] text-gray-400 mt-1">{t('applications.imageConstraints')}</p>
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    className="hidden"
-                    multiple
-                    accept="image/*"
-                    onChange={handleFileChange}
-                  />
-                </div>
-
-                {previews.length > 0 && (
-                  <div className="grid grid-cols-5 gap-2 mt-4">
-                    {previews.map((previewUrl, index) => (
-                      <div key={index} className="relative aspect-square rounded-lg overflow-hidden group">
-                        <img
-                          src={previewUrl}
-                          alt="preview"
-                          className="w-full h-full object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removeFile(index)}
-                          className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
-                        >
-                          <X className="h-4 w-4 text-white" />
-                        </button>
+              {liveProfile && (
+                <section className="space-y-4 rounded-xl border bg-slate-50 p-4">
+                  <h3 className="font-semibold">{t("modelApply.profile")}</h3>
+                  <p className="text-sm leading-5 text-slate-600">{t("modelApply.visibility")}</p>
+                  {incomplete && (
+                    <div className="space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">
+                      {!primary && <p>{t("modelApply.profilePolaRequired")}</p>}
+                      {missingMeasurements && <p>{t("modelApply.profileMeasurementsRequired")}</p>}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-3">
+                    <Button type="button" variant="outline" asChild className="bg-white">
+                      <a href="/dashboard/profile" target="_blank" rel="noreferrer">
+                        <ExternalLink aria-hidden="true" />{t("modelApply.editProfile")}
+                      </a>
+                    </Button>
+                    <Button type="button" variant="ghost"
+                      onClick={() => { setError(null); setRevision(value => value + 1) }}>
+                      <RefreshCw aria-hidden="true" />{t("modelApply.reload")}
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                    {[...profile.modelImages].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary)).map(image => (
+                      <div key={image.id} className={image.isPrimary ? "col-span-2 row-span-2" : ""}>
+                        <img src={image.thumbnail || image.path} className="aspect-[4/5] w-full rounded-lg object-cover object-top"
+                          alt={t(image.isPrimary ? "modelApply.main" : image.kind === "POLA" ? "modelApply.polaAlt" : "modelApply.current")} />
                       </div>
                     ))}
                   </div>
-                )}
-              </div>
-
-              {error && (
-                <div className="p-3 rounded-lg bg-red-50 text-red-600 text-xs font-bold border border-red-100">
-                  {error}
-                </div>
+                  {profile.phone && <p className="break-words text-sm">{t("auth.phoneNumber")} · {profile.phone}</p>}
+                  {profile.bio && <p className="whitespace-pre-line break-words text-sm">{profile.bio}</p>}
+                  <ModelFieldsDetails value={profile.modelData} />
+                  {(["portfolioUrl", "instagramUrl"] as const).map(key => {
+                    const value = profile.modelData?.[key]
+                    return value ? <p key={key} className="text-sm">
+                      {t(`applications.${key}`)} · <a href={value} className="text-blue-700 underline" target="_blank" rel="noreferrer">{value}</a>
+                    </p> : null
+                  })}
+                </section>
               )}
+              <ApplicationPhotos model={model} profile={liveProfile} maxImages={maxImages}
+                value={model ? photos : otherPhotos} onChange={model ? setPhotos : setOtherPhotos} onError={setError} />
+              {model && !liveProfile && <ModelFieldsForm requireMeasurements hideLinks value={fields} onChange={setFields} idPrefix="apply-model" />}
 
-              <Button 
-                type="submit" 
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-6 h-auto rounded-xl"
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    {t('applications.sending')}
-                  </>
-                ) : (
-                  t('applications.submit')
-                )}
-              </Button>
-              <p className="text-[9px] text-gray-400 text-center">
-                This site is protected by reCAPTCHA and the Google{' '}
-                <a href="https://policies.google.com/privacy" className="underline">Privacy Policy</a> and{' '}
-                <a href="https://policies.google.com/terms" className="underline">Terms of Service</a> apply.
+              {!liveProfile && <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="apply-portfolio">{t("applications.portfolioUrl")}</Label>
+                  <Input id="apply-portfolio" name="portfolioUrl" type="url" maxLength={2048}
+                    placeholder="https://…" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="apply-instagram">{t("applications.instagramUrl")}</Label>
+                  <Input id="apply-instagram" name="instagramUrl" maxLength={2048}
+                    placeholder={t("modelApply.instagramHint")} />
+                </div>
+              </div>}
+              <div className="space-y-2">
+                <Label htmlFor="apply-message">{t("applications.message")}</Label>
+                <Textarea id="apply-message" name="message" rows={4} maxLength={5000} placeholder={t("applications.messagePlaceholder")} />
+              </div>
+            </fieldset>
+
+            {error && (
+              <p tabIndex={-1} ref={errorRef} role="alert" className="rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-700">
+                {t(`modelApply.${error}`).replace("{count}", String(maxImages))}
               </p>
-            </form>
-          </>
+            )}
+
+            <Button type="submit" className="h-auto w-full bg-blue-600 py-4 text-white hover:bg-blue-700"
+              disabled={sending || incomplete || (!signedIn && !siteKey)}>
+              {sending && <Loader2 className="motion-safe:animate-spin" aria-hidden="true" />}
+              {t(sending ? "applications.sending" : "applications.submit")}
+            </Button>
+            {!signedIn && siteKey && (
+              <p className="text-center text-xs text-slate-500">
+                {t("modelApply.protected")}{" "}
+                <a href="https://policies.google.com/privacy" className="underline">{t("modelApply.privacy")}</a>{" "}
+                {t("modelApply.and")}{" "}
+                <a href="https://policies.google.com/terms" className="underline">{t("modelApply.terms")}</a>
+              </p>
+            )}
+          </form>
         )}
       </DialogContent>
     </Dialog>

@@ -22,6 +22,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { PublicGallery } from "@/components/public/PublicGallery";
 import { ApplicationForm } from "@/components/projects/ApplicationForm";
+import { CastingBudget } from "@/components/applications/CastingBudget";
 import { AppointmentPublicList } from "@/components/appointments/AppointmentPublicList";
 import { ModuleBox } from "@/components/public/ModuleBox";
 import { TeamLoginBox } from "@/components/public/TeamLoginBox";
@@ -30,19 +31,23 @@ import { cookies } from "next/headers";
 import { BrandMark } from "@/components/layout/BrandMark";
 
 export default async function PublicProjectPage({
-  params,
+  params, searchParams,
 }: {
   params: Promise<{ shortCode: string }>;
+  searchParams: Promise<{ casting?: string | string[] }>;
 }) {
   const { shortCode } = await params;
   const session = await auth();
   const cookieStore = await cookies();
   const locale = getLocale(cookieStore);
   const dict = await getDictionary(locale);
+  // Read the site key from the running container, even when using a prebuilt image.
+  const { NEXT_PUBLIC_RECAPTCHA_SITE_KEY, RECAPTCHA_SECRET_KEY } = process.env;
 
   let project: any = await prisma.project.findUnique({
     where: { shortCode },
     include: {
+      casting: { select: { code: true, text: true, budgetCents: true } },
       owner: { select: { id: true, name: true, email: true, image: true, brandingColor: true, brandingImage: true } },
       _count: { select: { moodboardLinks: true, participants: true, contracts: true, selectionImages: true, appointmentSlots: true, resultImages: true } },
     },
@@ -51,6 +56,10 @@ export default async function PublicProjectPage({
   if (!project) {
     notFound();
   }
+
+  const casting = project.isPublic && !project.isArchived && !project.isTemplate ? project.casting : null;
+  const requestedCasting = (await searchParams)?.casting;
+  if (requestedCasting !== undefined && (!casting || requestedCasting !== casting.code)) notFound();
 
   const userHasAccess = session?.user?.id
     ? await canAccessProject(session.user.id, project.id)
@@ -215,6 +224,7 @@ export default async function PublicProjectPage({
                 >
                   {dict.publicProject.overview}
                 </a>
+                {casting && <a href="#casting" className="py-4 text-sm font-medium text-blue-700">{dict.directory.casting}</a>}
                 {project.showMoodboardPublicly && (
                   <a
                     href="#moodboard"
@@ -258,6 +268,37 @@ export default async function PublicProjectPage({
                 )}
               </nav>
             </div>
+
+            {(casting || project.allowApplications) && (
+              <Card id="casting" className="scroll-mt-6 overflow-hidden bg-white">
+                <CardHeader>
+                  <CardTitle className="text-xl text-slate-950">
+                    {casting ? dict.directory.casting : dict.applications.sectionTitle}
+                  </CardTitle>
+                  {casting && <CastingBudget cents={casting.budgetCents} />}
+                  <CardDescription className="whitespace-pre-line text-base leading-relaxed text-slate-700 [overflow-wrap:anywhere]">
+                    {casting?.text ?? dict.applications.sectionDescription}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ApplicationForm
+                    projectId={project.id}
+                    castingCode={casting?.code}
+                    maxImages={Number(process.env.MAX_APPLICATION_IMAGES) || 10}
+                    siteKey={RECAPTCHA_SECRET_KEY ? NEXT_PUBLIC_RECAPTCHA_SITE_KEY : undefined}
+                    projectName={project.name}
+                    initialData={{
+                      name: session?.user?.name || undefined,
+                      email: session?.user?.email || undefined,
+                    }}
+                  />
+                  {!session?.user && <Link className="mt-3 block py-2 text-center text-sm font-medium text-blue-700 hover:underline"
+                    href={`/login?callbackUrl=${encodeURIComponent('/p/'+shortCode+(casting ? '?casting='+casting.code+'#casting' : '#casting'))}`}>
+                    {dict.directory.login}
+                  </Link>}
+                </CardContent>
+              </Card>
+            )}
 
             <Card
               id="overview"
@@ -636,29 +677,6 @@ export default async function PublicProjectPage({
 
           {/* Right Column: Info & Actions */}
           <div className="space-y-6">
-            {project.allowApplications && (
-              <Card className="overflow-hidden bg-white">
-                <CardHeader>
-                  <CardTitle className="text-xl text-slate-950">
-                    {dict.applications.sectionTitle}
-                  </CardTitle>
-                  <CardDescription className="text-slate-600">
-                    {dict.applications.sectionDescription}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ApplicationForm
-                    projectId={project.id}
-                    projectName={project.name}
-                    initialData={{
-                      name: session?.user?.name || undefined,
-                      email: session?.user?.email || undefined,
-                    }}
-                  />
-                </CardContent>
-              </Card>
-            )}
-
             <Card className="bg-white">
               <CardHeader>
                 <CardTitle className="text-lg">

@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.31.0] - 2026-12-25
+
+### Added
+- Choose a studio or model profile during registration or in account settings. Models can maintain polas, current photos, measurements, booking details, availability, applications and project history.
+- Project owners can publish and edit a casting brief, copy a link to the public project page and end the call. Private projects require explicit publication and return to private when the call ends.
+- Casting calls display either the EUR fee per model for the whole shoot or an unpaid TfP arrangement. Existing calls stay unclassified until edited.
+- Browse applicants, saved favorites and opt-in profiles in a searchable studio directory. Filter by German city or postal code radius, measurements, appearance, TfP, daily fee and available dates.
+- Save contacts by account ID or guest email. Owner-specific blocks silently suppress future submissions and notifications.
+
+### Changed
+- Model applications show a portrait, measurements and current shared profile data. Guest applications retain their submitted photos and details.
+- Additive migrations recognize existing model roles and preserve studio settings, existing applications and project permissions. The Compose app now reads optional reCAPTCHA and SMTP configuration.
+
+### Fixed
+- Prevent reopening a withdrawn application and sending rejection notices for withdrawals.
+
 ## [1.30.3] - 2026-12-25
 
 ### Fixed
