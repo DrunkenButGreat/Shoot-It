@@ -32,4 +32,10 @@ assert.deepEqual(saved,[{action:'rate',imageId:'one',stars:null},{action:'rate',
 proof.editable=false
 assert.ok(controls()[0][2].props.disabled)
 controls()[0][2].props.onClick();assert.equal(saved.length,2)
+proof.state = { mine: { submittedAt: null, picks: [{ imageId: 'one', stars: 2, color: 'GREEN' }] } }
+const personalStars = () => RatingControls({ ...props, personal: true }).props.children[0].props.children
+assert.ok(personalStars()[1].props['aria-pressed'])
+assert.equal(personalStars()[1].props.disabled, false)
+proof.state.mine.submittedAt = 'now'
+assert.equal(personalStars()[1].props.disabled, true)
 console.log('PASS: independent star and color edits; other reviewers are read-only.')

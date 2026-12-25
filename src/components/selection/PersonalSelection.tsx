@@ -4,12 +4,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useI18n } from '@/components/I18nProvider'
 import { Button } from '@/components/ui/button'
 
-type Note = { id: string; imageId: string; text: string; done: boolean }
+type Note = { x: number | null; y: number | null; id: string; imageId: string; text: string; done: boolean }
 type Vote = { imageId: string; stars: number | null; color: string | null; included: boolean }
 type List = { id: string; name: string; submittedAt: string | null; picks: Vote[]; notes: Note[] }
 type State = { mine: List | null; lists: List[]; guest: boolean; editor: boolean; target: number | null; due: string | null }
-type Command = { action: 'rate'; imageId: string; stars?: number | null; color?: 'RED' | 'YELLOW' | 'GREEN' | null } | { action: 'note'; imageId: string; text: string } | { action: 'submit'; name: string } | { action: 'resolve'; noteId: string; done: boolean } | { action: 'reopen'; listId: string } | { action: 'settings'; target: number | null; due: string | null }
-type Proof = { ratings: Map<string, Vote>; editable: boolean; state: State; picks: Set<string>; busy: boolean; send: (command: Command) => Promise<boolean>; filter: Set<string> | null; view: string; setView: (value: string) => void }
+type Command = { action: 'rate'; imageId: string; stars?: number | null; color?: 'RED' | 'YELLOW' | 'GREEN' | null } | { action: 'note'; imageId: string; text: string; point?: {x:number;y:number} } | { action: 'submit'; name: string } | { action: 'resolve'; noteId: string; done: boolean } | { action: 'reopen'; listId: string } | { action: 'settings'; target: number | null; due: string | null }
+type PairEntry = {id:string;name:string;votes:Map<string,Vote>}
+type Proof = { pair: PairEntry[]; reviewers:string[]; choose:(v:string[])=>void; differences:boolean; setDifferences:(v:boolean)=>void; ratings: Map<string, Vote>; editable: boolean; state: State; picks: Set<string>; busy: boolean; send: (command: Command) => Promise<boolean>; filter: Set<string> | null; view: string; setView: (value: string) => void }
 const Context = createContext<Proof | null>(null)
 export const useProof = () => useContext(Context)
 export const useProofFilter = (unrated: boolean) => {
@@ -30,6 +31,12 @@ export function PersonalSelection({ projectId, children }: { projectId: string; 
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [view, setView] = useState('all')
+  const [reviewers,choose]=useState<string[]>([])
+  const [differences,setDifferences]=useState(false)
+  const pair=useMemo(()=>{
+    const lists=state?.lists ?? []
+    return [lists.find(l=>l.id===reviewers[0]) ?? lists[0],lists.find(l=>l.id===reviewers[1]) ?? lists.find(l=>l.id!==(reviewers[0] || lists[0]?.id))].flatMap(l=>l?[{id:l.id,name:l.name||t('proof.guest')+' · '+l.id.slice(-6),votes:new Map(l.picks.map(v=>[v.imageId,v]))}]:[])
+  },[state,reviewers,t])
   const pending = useRef(false)
   const url = `/api/projects/${projectId}/proof`
   const fetchState = useCallback(async (signal?: AbortSignal): Promise<State> => {
@@ -56,6 +63,11 @@ export function PersonalSelection({ projectId, children }: { projectId: string; 
   const picks = useMemo(() => new Set(state?.mine?.picks.filter(p => p.included).map(p => p.imageId)), [state])
   const filter = useMemo(() => {
     if (view === 'all') return null
+    if (view === 'compare') {
+      const ids=new Set(pair.flatMap(person=>Array.from(person.votes.keys())))
+      if(differences) for(const id of ids){const a=pair[0]?.votes.get(id), b=pair[1]?.votes.get(id); if(a?.stars===b?.stars && a?.color===b?.color) ids.delete(id)}
+      return ids
+    }
     if (view === 'mine') return picks
     if (view === 'overlap') {
       const seen = new Set<string>(), overlap = new Set<string>()
@@ -63,11 +75,11 @@ export function PersonalSelection({ projectId, children }: { projectId: string; 
       return overlap
     }
     return new Set(state?.lists.find(list => list.id === view)?.picks.map(p => p.imageId))
-  }, [view, state, picks])
+  }, [view, state, picks,pair,differences])
   const ownView = ['all','mine','overlap'].includes(view)
-  const viewed = ownView ? state?.mine : state?.lists.find(l => l.id === view)
+  const viewed = ownView ? state?.mine : state?.lists.find(l => l.id === (view==='compare'?pair[0]?.id:view))
   const ratings = useMemo(() => new Map(viewed?.picks.map(p => [p.imageId, p])), [viewed])
-  return <Context.Provider value={state ? { ratings, editable: ownView && !state.mine?.submittedAt, state, picks, filter, view, setView, busy, send } : null}>
+  return <Context.Provider value={state ? { pair,reviewers,choose,differences,setDifferences,ratings, editable: ownView && !state.mine?.submittedAt, state, picks, filter, view, setView, busy, send } : null}>
     {error && <div role="alert" className="rounded border p-3 text-red-800">{t(`proof.${error}`)} <button type="button" className="underline" onClick={() => load().then(() => setError('')).catch(() => setError('failed'))}>{t('proof.reload')}</button></div>}
     {children}
   </Context.Provider>
@@ -92,10 +104,12 @@ export function ProofToolbar() {
       </>}
       <label>{t('proof.show')} <select className="rounded border p-2" value={view} onChange={e => setView(e.target.value)}>
         <option value="all">{t('proof.all')}</option><option value="mine">{t('proof.mine')}</option>
+        {state.editor && state.lists.length>=2 && <option value="compare">{t('studio.reviewers')}</option>}
         {state.editor && <option value="overlap">{t('proof.overlap')}</option>}
         {state.lists.filter(list => list.id !== state.mine?.id).map(list => <option key={list.id} value={list.id}>{listName(list)}</option>)}
       </select></label>
     </div>
+    {view==='compare' && <div className="flex flex-wrap items-center gap-3">{proof.pair.map((person,index)=><label key={index}>{t('studio.person')} {index+1} <select className="rounded border p-2" value={person.id} onChange={e=>proof.choose(proof.pair.map((p,i)=>i===index?e.target.value:p.id))}>{state.lists.map(l=><option key={l.id} disabled={l.id===proof.pair[1-index]?.id} value={l.id}>{listName(l)}</option>)}</select></label>)}<label><input type="checkbox" checked={proof.differences} onChange={e=>proof.setDifferences(e.target.checked)} /> {t('studio.differences')}</label></div>}
     {state.editor && <details><summary className="cursor-pointer">{t('proof.manage')}</summary>
       <form key={`${state.target}/${state.due}`} className="my-3 flex flex-wrap items-end gap-3" onSubmit={event => {
         event.preventDefault(); const data = new FormData(event.currentTarget)
@@ -113,17 +127,24 @@ export function ProofToolbar() {
   </section>
 }
 
-export function ProofFeedback({ imageId }: { imageId: string }) {
+export function ReviewerLabels({imageId}:{imageId:string}) {
+  const proof=useProof(),{t}=useI18n()
+  if(proof?.view!=='compare')return null
+  return <div className="text-xs">{proof.pair.map(p=>{const v=p.votes.get(imageId);return <div key={p.id}>{p.name}: {v?.stars ? v.stars+' ★' : '–'} · {v?.color?t('selection.'+v.color.toLowerCase()):'–'}</div>})}</div>
+}
+export function useNotes(imageId:string){
+  const p=useProof();return (p?.state.editor?p.state.lists:p?.state.mine?[p.state.mine]:[]).flatMap(l=>l.notes.filter(n=>n.imageId===imageId).map(n=>({...n,name:l.name})))
+}
+export function ProofFeedback({ imageId,point,clear }: { imageId: string;point?:{x:number;y:number};clear?:()=>void }) {
   const proof = useContext(Context), { t } = useI18n()
   const [text, setText] = useState('')
+  const notes=useNotes(imageId)
   if (!proof) return null
   const { state, busy, send } = proof
-  const lists = state.editor ? state.lists : state.mine ? [state.mine] : []
-  const notes = lists.flatMap(list => list.notes.filter(note => note.imageId === imageId).map(note => ({ ...note, name: list.name })))
   return <div className="mt-2 max-h-[28vh] overflow-auto rounded bg-white px-3 text-sm text-slate-900" onKeyDown={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}>
-    <details><summary className="cursor-pointer py-2">{t('proof.feedback')} ({notes.length})</summary>
-      {notes.map(note => <div key={note.id} className="border-t py-1"><strong>{note.name || t('proof.guest')}</strong>: <span className={note.done ? 'line-through' : ''}>{note.text}</span> {state.editor ? <label><input type="checkbox" checked={note.done} disabled={busy} onChange={e => send({ action: 'resolve', noteId: note.id, done: e.target.checked })} /> {t('proof.done')}</label> : note.done && t('proof.done')}</div>)}
-      {!state.mine?.submittedAt && <form className="flex gap-2 py-2" onSubmit={async event => { event.preventDefault(); if (await send({ action: 'note', imageId, text })) setText('') }}>
+    <details open={point ? true : undefined}><summary className="cursor-pointer py-2">{t('proof.feedback')} ({notes.length})</summary>
+      {notes.map((note,i) => <div key={note.id} className="border-t py-1"><strong>{note.x!==null && (i+1)+'. '}{note.name || t('proof.guest')}</strong>: <span className={note.done ? 'line-through' : ''}>{note.text}</span> {state.editor ? <label><input type="checkbox" checked={note.done} disabled={busy} onChange={e => send({ action: 'resolve', noteId: note.id, done: e.target.checked })} /> {t('proof.done')}</label> : note.done && t('proof.done')}</div>)}
+      {!state.mine?.submittedAt && <form className="flex gap-2 py-2" onSubmit={async event => { event.preventDefault(); if (await send({ action: 'note', imageId, text, point })) {setText(''); clear?.()} }}>
         <input className="min-w-0 flex-1 rounded border p-2" aria-label={t('proof.feedback')} placeholder={t('proof.note')} maxLength={2000} required value={text} onChange={e => setText(e.target.value)} />
         <Button disabled={busy || !text.trim()}>{t('common.save')}</Button>
       </form>}

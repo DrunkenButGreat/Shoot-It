@@ -16,6 +16,7 @@ model PocketIdSettings {
 }
 
 model User {
+  versionApprovals VersionApproval[]
   id                   String                @id @default(cuid())
   email                String                @unique
   name                 String?
@@ -200,6 +201,7 @@ model ProjectMoodboardLink {
 }
 
 model MoodboardImage {
+  shots PlanItem[]
   id        String         @id @default(cuid())
   filename  String
   path      String
@@ -233,6 +235,7 @@ model Comment {
 }
 
 model Participant {
+  shots PlanItem[]
   id           String             @id @default(cuid())
   name         String
   email        String?
@@ -346,6 +349,7 @@ model CallsheetScheduleItem {
 }
 
 model SelectionImage {
+  versions ResultVersion[]
   editStatus String @default("pending")
   proofPicks ProofPick[]
   proofNotes ProofNote[]
@@ -430,6 +434,8 @@ model ProofPick {
 }
 
 model ProofNote {
+  x Float?
+  y Float?
   id        String         @id @default(cuid())
   listId    String
   imageId   String
@@ -460,6 +466,7 @@ model ResultFolder {
 }
 
 model ResultFile {
+  version ResultVersion?
   delivery DeliveryLink?
   id        String        @id @default(cuid())
   filename  String
@@ -606,6 +613,10 @@ model FileCleanupJob {
 }
 
 model PlanItem {
+  referenceId String?
+  reference MoodboardImage? @relation(fields:[referenceId], references:[id], onDelete:SetNull)
+  subjectId String?
+  subject Participant? @relation(fields:[subjectId], references:[id], onDelete:SetNull)
   id String @id @default(cuid())
   projectId String
   kind String
@@ -623,4 +634,23 @@ model DeliveryLink {
   variant String
   expires DateTime
   file ResultFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+}
+
+model ResultVersion {
+  fileId String @id
+  imageId String
+  number Int
+  file ResultFile @relation(fields:[fileId],references:[id],onDelete:Cascade)
+  image SelectionImage @relation(fields:[imageId],references:[id],onDelete:Cascade)
+  approvals VersionApproval[]
+  @@unique([imageId,number])
+}
+
+model VersionApproval {
+  fileId String
+  userId String
+  createdAt DateTime @default(now())
+  version ResultVersion @relation(fields:[fileId],references:[fileId],onDelete:Cascade)
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  @@id([fileId,userId])
 }

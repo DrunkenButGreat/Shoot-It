@@ -617,3 +617,13 @@ Im **Shootingplan** des Projekts können Mitglieder Shotlist, Aufgaben und Bilds
 Ergebnisdateien lassen sich als Original und Fotos zusätzlich als Web-JPEG (max. 1600 px) herunterladen. Ein privater Downloadlink gibt genau eine Variante einer Datei für 1–30 Tage frei, auch bei privaten Projekten. Wer den Link besitzt, kann herunterladen. Ersetzen oder Widerrufen beendet die bisherige Freigabe.
 
 Beim Upgrade werden vorhandene Sterne und Farben dem zuletzt gespeicherten Urheber zugeordnet. Frühere, bereits überschriebene Bewertungen sind nicht rekonstruierbar. Alte Herzen ohne Bewertung werden grün; der Umfang abgeschlossener Abgaben bleibt unverändert. Frühere Gastbewertungen bleiben als separate historische Gastlisten sichtbar.
+
+## Sichtung, Set und Bildabnahme
+
+In der Auswahl öffnet ein Klick die Sichtung mit rechtem Bildstreifen. Shift-Klick oder **Vergleichsbild wählen** zeigt einen zweiten Kandidaten; weitere Shift-Klicks tauschen nur diesen aus. Normal klicken für ein neues Einzelbild. **G** oder **Esc** führt zur Galerie zurück. Bei **100 %** verschiebt Ziehen den Ausschnitt; der gekoppelte Ausschnitt ist abschaltbar. Ohne Originalberechtigung wird nur die Vorschau vergrößert. **Stelle markieren** platziert einen nummerierten Retuschewunsch im Bild. Abgegebene Listen sind schreibgeschützt.
+
+Unter **Bewertungen anzeigen → Zwei Personen vergleichen** lassen sich deren Bewertungen nebeneinander lesen oder nur Unterschiede anzeigen. Der Kontaktbogen enthält alle gefilterten Bilder (auch noch nicht geladene Galeriezeilen); optional eine Person wählen und im Druckdialog als PDF speichern.
+
+Unter **Set & Bildabnahme → Am Set** Referenzbilder aus verknüpften Moodboards und Personen zuordnen, den nächsten Callsheet-Punkt ansehen und Motive abhaken. Vor dem Shooting **Tagesplan mit Referenzbildern offline speichern**: Die HTML-Datei enthält den Plan und verkleinerte Bilder, lässt sich ohne Verbindung öffnen und ist eine private Momentaufnahme. Änderungen im Projekt benötigen eine Verbindung.
+
+Unter **Bildabnahme** Ergebnisordner hochladen, eindeutige Dateinamensvorschläge prüfen oder eine Quelle manuell wählen. Die Bestellliste zählt jedes Bild aus verbindlichen Abgaben einmal. Jede Zuordnung erzeugt eine Version. Angemeldete Projektmitglieder können Versionen vergleichen und ihre persönliche Freigabe pro Datei hinterlegen. Eine neue Version übernimmt keine Freigaben.

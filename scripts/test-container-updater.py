@@ -38,7 +38,7 @@ def main(app_image, updater_image):
                        for field in ['path', 'thumbnail']]
             indexes += [f'{model}_{kind}_name_key' for model in ['SelectionFolder', 'ResultFolder']
                         for kind in ['root', 'child']]
-            sql('DROP TABLE "DeliveryLink", "PlanItem", "ProofNote", "ProofPick", "ProofList"; ALTER TABLE "SelectionImage" DROP COLUMN "editStatus"; ALTER TABLE "Project" DROP COLUMN "selectionTarget", DROP COLUMN "selectionDue", DROP COLUMN "isTemplate"; '
+            sql('DROP TABLE "VersionApproval", "ResultVersion", "DeliveryLink", "PlanItem", "ProofNote", "ProofPick", "ProofList"; ALTER TABLE "SelectionImage" DROP COLUMN "editStatus"; ALTER TABLE "Project" DROP COLUMN "selectionTarget", DROP COLUMN "selectionDue", DROP COLUMN "isTemplate"; '
                 'ALTER TABLE "SelectionImage" DROP COLUMN "capturedAt"; '
                 'DROP TABLE IF EXISTS "PocketIdSettings"; DROP TABLE IF EXISTS "FileCleanupJob"; '
                 'ALTER TABLE "Project" DROP COLUMN IF EXISTS "coverHidden", DROP COLUMN IF EXISTS "coverPositionX", DROP COLUMN IF EXISTS "coverPositionY"; ' +

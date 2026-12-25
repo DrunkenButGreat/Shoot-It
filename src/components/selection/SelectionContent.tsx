@@ -5,9 +5,7 @@ import { SelectionSortControl } from "./SelectionSortControl";
 import { GallerySizeControl } from "@/components/GallerySizeControl";
 import { GalleryLoadMore } from "@/components/GalleryLoadMore";
 
-import { LightboxOriginalImageButton } from "@/components/LightboxOriginalImageButton";
 
-import { imagePreviewSource } from "@/lib/image-preview";
 
 import { useI18n } from "@/components/I18nProvider";
 import { Button } from "@/components/ui/button";
@@ -39,14 +37,13 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import Lightbox from "yet-another-react-lightbox";
-import "yet-another-react-lightbox/styles.css";
 import ImageUpload from "../moodboard/ImageUpload";
 import { ExportDialog } from "./ExportDialog";
 import { FilterBar } from "./FilterBar";
 import { LocalMediaPicker } from "./LocalMediaPicker";
-import { RatingControls } from "./RatingControls";
-import { ProofToolbar, ProofFeedback, useProofFilter, useRatedImages } from './PersonalSelection';
+import { SightingViewer } from "@/components/selection/SightingViewer";
+import { ContactSheet } from "@/components/selection/ContactSheet";
+import { ProofToolbar, useProofFilter, useRatedImages } from './PersonalSelection';
 import { SelectionFolderForm } from "./SelectionFolderForm";
 import { SelectionFolderTree } from "./SelectionFolderTree";
 import { SelectionImageGrid } from "./SelectionImageGrid";
@@ -287,7 +284,7 @@ export function SelectionContent({
 
   return (
     <div className="flex flex-col h-full gap-6">
-      <ProofToolbar />
+      <ProofToolbar /><ContactSheet images={filteredImages}/>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="studio-page-title">{t("selection.title")}</h2>
@@ -592,48 +589,7 @@ export function SelectionContent({
         }}
       />
 
-      <Lightbox
-        labels={{
-          Close: t("common.close"),
-          Previous: t("design.previousImage"),
-          Next: t("design.nextImage"),
-        }}
-        index={index}
-        open={index >= 0}
-        close={() => setLightboxImageId(null)}
-        toolbar={{ buttons: [<LightboxOriginalImageButton key="original" images={filteredImages} />, "close"] }}
-        carousel={{ preload: 0 }}
-        slides={filteredImages.map((img) => ({
-          src: imagePreviewSource(img),
-          image: img,
-        }))}
-        render={{
-          slide: ({ slide }: any) => (
-            <div className="flex flex-col items-center justify-center w-full h-full p-4 md:p-12 overflow-hidden">
-              <div className="flex-1 w-full flex items-center justify-center min-h-0">
-                <img
-                  src={slide.src}
-                  alt=""
-                  className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
-                />
-              </div>
-              <div
-                className="mt-8 shrink-0 pb-4"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <RatingControls
-                  key={slide.image.id}
-                  projectId={projectId}
-                  imageId={slide.image.id}
-                  initialRating={slide.image.ratings}
-
-                />
-                <ProofFeedback key={slide.image.id} imageId={slide.image.id} />
-              </div>
-            </div>
-          ),
-        }}
-      />
+      {lightboxImageId && index>=0 && <SightingViewer projectId={projectId} images={filteredImages} active={lightboxImageId} setActive={setLightboxImageId} allowOriginal/>}
     </div>
   );
 }

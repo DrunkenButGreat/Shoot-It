@@ -8,14 +8,14 @@ import { canAccessProject, canEditProject } from '@/lib/permissions'
 const key = z.string().min(1).max(128)
 const action = z.discriminatedUnion('action', [
   z.object({ action: z.literal('rate'), imageId: key, stars: z.number().int().min(1).max(5).nullable().optional(), color: z.enum(['RED','YELLOW','GREEN']).nullable().optional() }),
-  z.object({ action: z.literal('note'), imageId: key, text: z.string().trim().min(1).max(2000) }),
+  z.object({ action: z.literal('note'), imageId: key, text: z.string().trim().min(1).max(2000), point: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).optional() }),
   z.object({ action: z.literal('submit'), name: z.string().trim().max(100).optional() }),
   z.object({ action: z.literal('reopen'), listId: key }),
   z.object({ action: z.literal('resolve'), noteId: key, done: z.boolean() }),
   z.object({ action: z.literal('settings'), target: z.number().int().min(1).max(100000).nullable(), due: z.iso.date().nullable() }),
 ])
 const listSelect = { id: true, name: true, submittedAt: true, picks: { select: { imageId: true, stars: true, color: true, included: true } }, notes: {
-  orderBy: { createdAt: 'asc' as const }, select: { id: true, imageId: true, text: true, done: true },
+  orderBy: { createdAt: 'asc' as const }, select: { id: true, imageId: true, text: true, x: true, y: true, done: true },
 } }
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status })
 
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest, context: Context) {
           const rating = await tx.proofPick.upsert({ where: { listId_imageId: pick }, create: { ...pick, ...data }, update: data })
           if (!rating.stars && !rating.color) await tx.proofPick.delete({ where: { listId_imageId: pick } })
         } else if (cmd.action === 'note') {
-          await tx.proofNote.create({ data: { listId, imageId: cmd.imageId, text: cmd.text } })
+          await tx.proofNote.create({ data: { listId, imageId: cmd.imageId, text: cmd.text, ...cmd.point } })
         } else {
           const count = await tx.proofPick.count({ where: { listId, included: true } })
           if (!count || (project.selectionTarget !== null && count !== project.selectionTarget)) return fail('count', 409)

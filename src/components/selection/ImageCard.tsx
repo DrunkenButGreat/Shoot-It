@@ -19,6 +19,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useRef } from "react";
+import { ReviewerLabels } from "./PersonalSelection";
 import { RatingControls } from "./RatingControls";
 
 interface Rating {
@@ -255,7 +256,7 @@ export function ImageCard({
       {/* Rating controls */}
       {!hideRatings && (
         <div className="px-2 pb-2 pt-1">
-          <RatingControls
+          <ReviewerLabels imageId={image.id}/><RatingControls
             key={image.id}
             projectId={projectId}
             imageId={image.id}

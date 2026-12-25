@@ -6,19 +6,17 @@ import { SelectionImageList } from "@/components/selection/SelectionImageList";
 import { GallerySizeControl } from "@/components/GallerySizeControl";
 import { GalleryLoadMore } from "@/components/GalleryLoadMore"
 
-import { OriginalImageButton, useIOSDevice } from "@/components/OriginalImageButton"
 
-import { imagePreviewSource } from "@/lib/image-preview"
 
 import { useState, useEffect, useMemo } from "react"
-import { createPortal } from "react-dom"
-import { X, ChevronLeft, ChevronRight, Star, Folder as FolderIcon, Download, Loader2 } from "lucide-react"
+import { X, Folder as FolderIcon, Download, Loader2 } from "lucide-react"
 import { FilterBar } from "../selection/FilterBar"
 import { Button } from "@/components/ui/button"
 import { matchesSelectionFilters } from "@/lib/selection-filters"
 import { ImageCard } from "../selection/ImageCard"
-import { RatingControls } from "../selection/RatingControls"
-import { PersonalSelection, ProofToolbar, ProofFeedback, useProofFilter, useRatedImages } from '../selection/PersonalSelection'
+import { SightingViewer } from "@/components/selection/SightingViewer";
+import { ContactSheet } from "@/components/selection/ContactSheet";
+import { PersonalSelection, ProofToolbar, useProofFilter, useRatedImages } from '../selection/PersonalSelection'
 import { useI18n } from "@/components/I18nProvider"
 import { supportsDirectDownload, directDownloadViaManifest } from "@/lib/direct-download"
 
@@ -82,7 +80,6 @@ function PublicSelectionGallery({
 }: PublicSelectionProps) {
   const [view, setView] = useState<"grid" | "masonry" | "justified" | "list">(layout)
   const [sort, setSort] = useState<SelectionSort>("imported")
-  const isIOS = useIOSDevice()
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null)
   const selectionImages = useRatedImages(images)
   const [visibleLimit, setVisibleLimit] = useState(100)
@@ -90,7 +87,6 @@ function PublicSelectionGallery({
   const [stars, setStars] = useState<string[]>([])
   const [colors, setColors] = useState<string[]>([])
   const [unrated, setUnrated] = useState(false)
-  const [mounted, setMounted] = useState(false)
   const [isDownloadingAll, setIsDownloadingAll] = useState(false)
   const [downloadMode, setDownloadMode] = useState<'zip' | 'files'>('zip')
   const [markedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -121,7 +117,6 @@ function PublicSelectionGallery({
     setSelectedIds(new Set())
     setActiveImage(null)
     setVisibleLimit(100)
-    document.body.style.overflow = 'unset'
   }, [selectedFolderId, stars, colors, unrated])
 
   // Organize folders into a tree structure
@@ -133,51 +128,8 @@ function PublicSelectionGallery({
     return buildTree(folder)
   })
 
-  useEffect(() => {
-    setMounted(true)
-    return () => setMounted(false)
-  }, [])
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (selectedIndex < 0) return
-      if (e.key === "Escape") closeLightbox()
-      if (e.key === "ArrowRight") nextImage()
-      if (e.key === "ArrowLeft") prevImage()
-    }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [selectedIndex, filteredImages])
-
-  const openLightbox = (index: number) => {
-    setActiveImage(filteredImages[index]?.id ?? null)
-    document.body.style.overflow = 'hidden'
-  }
-
-  const closeLightbox = () => {
-    setActiveImage(null)
-    document.body.style.overflow = 'unset'
-  }
-
-
-  useEffect(() => {
-    if (selectedImageId && selectedIndex < 0) closeLightbox()
-  }, [selectedImageId, selectedIndex])
-
-  const nextImage = (e?: React.MouseEvent) => {
-    e?.stopPropagation()
-    if (selectedIndex >= 0 && filteredImages.length) {
-      setActiveImage(filteredImages[(selectedIndex + 1) % filteredImages.length].id)
-    }
-  }
-
-  const prevImage = (e?: React.MouseEvent) => {
-    e?.stopPropagation()
-    if (selectedIndex >= 0 && filteredImages.length) {
-      setActiveImage(filteredImages[(selectedIndex - 1 + filteredImages.length) % filteredImages.length].id)
-    }
-  }
-
+  const openLightbox=(index:number)=>setActiveImage(filteredImages[index]?.id??null)
+  useEffect(()=>{if(selectedImageId && selectedIndex<0)setSelectedImageId(null)},[selectedImageId,selectedIndex])
   // Download a single image (keeps its original file/format).
   const downloadSingle = async (image: SelectionImage) => {
     try {
@@ -266,95 +218,9 @@ function PublicSelectionGallery({
 
   const flatFolders = getFlatFolders(folderTree)
 
-  const lightbox = selectedIndex >= 0 && mounted ? createPortal(
-    <div
-      className="fixed inset-0 z-[9999] bg-black/95 backdrop-blur-xl flex flex-col animate-in fade-in duration-300"
-      onClick={closeLightbox}
-    >
-      {/* Lightbox Header */}
-      <div className="h-20 flex items-center justify-between px-6 md:px-10 bg-gradient-to-b from-black/60 to-transparent shrink-0">
-        <div className="min-w-0 flex-1 text-white/80">
-          <p className="truncate text-sm font-bold uppercase tracking-widest">{filteredImages[selectedIndex].filename}</p>
-          <p className="text-xs text-white/50">{selectedIndex + 1} / {filteredImages.length}</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {allowDownload && (isIOS ? (
-            <OriginalImageButton image={filteredImages[selectedIndex]} allowed={allowDownload} />
-          ) : (
-            <button
-              className="p-3 text-white/70 hover:text-white bg-white/10 hover:bg-white/20 rounded-2xl transition-all shadow-xl backdrop-blur-md border border-white/10"
-              onClick={(e) => { e.stopPropagation(); downloadSingle(filteredImages[selectedIndex]) }}
-              title={t('selection.download')}
-            >
-              <Download className="h-6 w-6" />
-            </button>
-          ))}
-          <button
-            className="p-3 text-white/70 hover:text-white bg-white/10 hover:bg-white/20 rounded-2xl transition-all shadow-xl backdrop-blur-md border border-white/10"
-            onClick={closeLightbox}
-          >
-            <X className="h-6 w-6" />
-          </button>
-        </div>
-      </div>
-
-      {/* Lightbox Main Content */}
-      <div className="flex-1 relative flex flex-col items-center justify-center p-4 md:p-8 overflow-hidden">
-        {/* Navigation Buttons */}
-        <button
-          className="absolute left-6 top-1/2 -translate-y-1/2 p-4 md:p-6 text-white/50 hover:text-white bg-white/5 hover:bg-white/10 rounded-3xl transition-all group z-[10000] backdrop-blur-sm border border-white/5"
-          onClick={prevImage}
-        >
-          <ChevronLeft className="h-8 w-8 md:h-10 md:w-10 group-active:scale-90" />
-        </button>
-
-        <button
-          className="absolute right-6 top-1/2 -translate-y-1/2 p-4 md:p-6 text-white/50 hover:text-white bg-white/5 hover:bg-white/10 rounded-3xl transition-all group z-[10000] backdrop-blur-sm border border-white/5"
-          onClick={nextImage}
-        >
-          <ChevronRight className="h-8 w-8 md:h-10 md:w-10 group-active:scale-90" />
-        </button>
-
-        <div
-          className="relative flex-1 w-full flex items-center justify-center min-h-0"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <img
-            src={imagePreviewSource(filteredImages[selectedIndex])}
-            alt={filteredImages[selectedIndex].filename}
-            className="max-w-full max-h-full object-contain shadow-2xl rounded-lg animate-in zoom-in-95 duration-500"
-          />
-        </div>
-
-        {/* Rating Controls integrated under the image */}
-        <div className="mt-6 md:mt-8 shrink-0 pb-4" onClick={(e) => e.stopPropagation()}>
-          {canRate ? (
-            <div className="bg-black/40 backdrop-blur-md px-6 py-4 rounded-2xl border border-white/10 shadow-2xl transition-all hover:bg-black/60">
-              <RatingControls
-                key={filteredImages[selectedIndex].id}
-                projectId={projectId}
-                imageId={filteredImages[selectedIndex].id}
-                initialRating={filteredImages[selectedIndex].ratings || undefined}
-
-                className="scale-125"
-                isGuest={isGuest}
-              />
-              <ProofFeedback key={filteredImages[selectedIndex].id} imageId={filteredImages[selectedIndex].id} />
-            </div>
-          ) : (
-            <div className="text-white/50 text-xs italic bg-black/40 backdrop-blur-md px-4 py-2 rounded-xl border border-white/5">
-              {isAuthenticated ? t('publicProject.noPermissionToRate') : t('publicProject.loginToRate')}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>,
-    document.body
-  ) : null
-
   return (
     <div className="flex flex-col gap-6">
-      <ProofToolbar />
+      <ProofToolbar /><ContactSheet images={filteredImages}/>
       <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
         <div className="flex flex-wrap items-center gap-2">
           {view !== "list" && <GallerySizeControl />}
@@ -561,7 +427,7 @@ function PublicSelectionGallery({
         )}
       </div>
 
-      {lightbox}
+      {selectedImageId && selectedIndex>=0 && <SightingViewer images={filteredImages} projectId={projectId} active={selectedImageId} setActive={setSelectedImageId} allowOriginal={allowDownload}/>}
     </div>
   )
 }

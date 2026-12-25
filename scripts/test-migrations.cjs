@@ -36,7 +36,7 @@ async function main() {
     return { db, command }
   }
   async function removeNewSchema(db) {
-    await db.$executeRawUnsafe('DROP TABLE "DeliveryLink", "PlanItem", "ProofNote", "ProofPick", "ProofList"')
+    await db.$executeRawUnsafe('DROP TABLE "VersionApproval", "ResultVersion", "DeliveryLink", "PlanItem", "ProofNote", "ProofPick", "ProofList"')
     await db.$executeRawUnsafe('ALTER TABLE "SelectionImage" DROP COLUMN "editStatus"')
     await db.$executeRawUnsafe('ALTER TABLE "Project" DROP COLUMN "selectionTarget", DROP COLUMN "selectionDue", DROP COLUMN "isTemplate"')
     await db.$executeRawUnsafe('ALTER TABLE "SelectionImage" DROP COLUMN "capturedAt"')

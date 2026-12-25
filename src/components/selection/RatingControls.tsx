@@ -14,6 +14,7 @@ interface RatingControlsProps {
   projectId: string;
   imageId: string;
   initialRating?: Rating;
+  personal?: boolean;
   disabled?: boolean;
   className?: string;
   isGuest?: boolean;
@@ -21,12 +22,13 @@ interface RatingControlsProps {
 
 
 export function RatingControls({
-  imageId, initialRating, disabled: externalDisabled, className,
+  imageId, initialRating, personal = false, disabled: externalDisabled, className,
 }: RatingControlsProps) {
   const { t } = useI18n();
   const proof = useProof();
-  const stars = initialRating?.stars ?? 0, color = initialRating?.color ?? null;
-  const disabled = !!externalDisabled || !proof?.editable || proof.busy;
+  const rating = personal ? proof?.state.mine?.picks.find(vote => vote.imageId === imageId) : initialRating;
+  const stars = rating?.stars ?? 0, color = rating?.color ?? null;
+  const disabled = !!externalDisabled || !proof || proof.busy || (personal ? !!proof.state.mine?.submittedAt : !proof.editable);
   const handleStarClick = (value: number) => !disabled && proof?.send({ action: 'rate', imageId, stars: stars === value ? null : value });
   const handleColorClick = (value: 'RED' | 'YELLOW' | 'GREEN') => !disabled && proof?.send({ action: 'rate', imageId, color: color === value ? null : value });
 

@@ -54,6 +54,7 @@ export default async function Page({
     <main className="mx-auto w-full max-w-5xl space-y-5 px-4 py-8">
       <Link href={"/project/" + id}>← {project.name}</Link>
       <h1 className="studio-page-title">{dict.plan.title}</h1>
+      <Link className="block underline" href={`/project/${id}/production`}>{dict.studio.production} →</Link>
       <ShootingPlan
         id={id}
         editor={editor}
