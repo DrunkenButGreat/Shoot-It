@@ -300,6 +300,23 @@
     "prev": "Previous",
     "next": "Next"
   },
+    "galleryActivity": {
+      "title": "Gallery activity",
+      "refresh": "Refresh activity",
+      "empty": "No activity in the public gallery yet.",
+      "failed": "Could not load gallery activity.",
+      "more": "Show more activity",
+      "opened": "Someone opened the gallery.",
+      "commented": "Someone left a comment on an image.",
+      "rated": "Star or color ratings changed.",
+      "submitted": "Someone submitted their selection.",
+      "single": "Single file requested for download",
+      "zip": "ZIP download started",
+      "files": "File download started",
+      "allZip": "All files requested as a ZIP",
+      "allFiles": "All files requested individually",
+      "fileCount": "Show {count} files"
+    },
   "proof": {
     "title": "My image selection",
     "hint": "Each person has their own stars and colors. Each image with either rating counts once toward submission.",

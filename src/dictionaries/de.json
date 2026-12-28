@@ -300,6 +300,23 @@
     "prev": "Zurück",
     "next": "Weiter"
   },
+    "galleryActivity": {
+      "title": "Galerieaktivität",
+      "refresh": "Aktivitäten aktualisieren",
+      "empty": "Noch keine Aktivität in der öffentlichen Galerie.",
+      "failed": "Aktivitäten konnten nicht geladen werden.",
+      "more": "Weitere Aktivitäten anzeigen",
+      "opened": "Eine Person hat die Galerie geöffnet.",
+      "commented": "Eine Person hat einen Bildkommentar geschrieben.",
+      "rated": "Sterne oder Farbmarkierungen wurden geändert.",
+      "submitted": "Eine Person hat ihre Bildauswahl abgegeben.",
+      "single": "Einzeldatei zum Download angefordert",
+      "zip": "ZIP-Download gestartet",
+      "files": "Dateidownload gestartet",
+      "allZip": "Alle Dateien als ZIP angefordert",
+      "allFiles": "Alle Dateien einzeln angefordert",
+      "fileCount": "{count} Dateien anzeigen"
+    },
   "proof": {
     "title": "Meine Bildauswahl",
     "hint": "Jede Person vergibt eigene Sterne und Farben. Jedes Bild mit mindestens einer Bewertung zählt einmal zur Abgabe.",

@@ -160,6 +160,7 @@ model Casting {
 }
 
 model Project {
+  galleryActivity          GalleryActivity[]
   casting                  Casting?
   planItems PlanItem[]
   isTemplate               Boolean                @default(false)
@@ -717,4 +718,33 @@ model VersionApproval {
   version ResultVersion @relation(fields:[fileId],references:[fileId],onDelete:Cascade)
   user User @relation(fields:[userId],references:[id],onDelete:Cascade)
   @@id([fileId,userId])
+}
+
+enum GalleryActivityKind {
+  OPENED
+  COMMENTED
+  RATED
+  SUBMITTED
+  DOWNLOAD_SINGLE
+  DOWNLOAD_ZIP
+  DOWNLOAD_FILES
+}
+
+enum GalleryActivitySection {
+  OVERVIEW
+  SELECTION
+  RESULTS
+}
+
+model GalleryActivity {
+  id         String              @id @default(cuid())
+  projectId  String
+  project    Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  kind       GalleryActivityKind
+  section    GalleryActivitySection
+  occurredAt DateTime            @default(now())
+  filenames  String[]            @default([])
+  allFiles   Boolean             @default(false)
+
+  @@index([projectId, occurredAt(sort: Desc), id(sort: Desc)])
 }

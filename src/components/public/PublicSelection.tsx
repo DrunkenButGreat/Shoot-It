@@ -18,6 +18,7 @@ import { SightingViewer } from "@/components/selection/SightingViewer";
 import { ContactSheet } from "@/components/selection/ContactSheet";
 import { PersonalSelection, ProofToolbar, useProofFilter, useRatedImages } from '../selection/PersonalSelection'
 import { useI18n } from "@/components/I18nProvider"
+import { galleryDownloadUrl } from "@/lib/gallery-download-url"
 import { supportsDirectDownload, directDownloadViaManifest } from "@/lib/direct-download"
 
 interface Rating {
@@ -63,7 +64,7 @@ interface PublicSelectionProps {
 
 export function PublicSelection(props: PublicSelectionProps) {
   const gallery = <PublicSelectionGallery {...props} />
-  return props.userHasAccess || props.allowGuestSelection ? <PersonalSelection key={props.projectId} projectId={props.projectId}>{gallery}</PersonalSelection> : gallery
+  return props.userHasAccess || props.allowGuestSelection ? <PersonalSelection key={props.projectId} projectId={props.projectId} publicGallery>{gallery}</PersonalSelection> : gallery
 }
 
 function PublicSelectionGallery({
@@ -133,7 +134,8 @@ function PublicSelectionGallery({
   // Download a single image (keeps its original file/format).
   const downloadSingle = async (image: SelectionImage) => {
     try {
-      const res = await fetch(image.path)
+      const res = await fetch(galleryDownloadUrl(image.path))
+      if (!res.ok) throw new Error('Download failed')
       const blob = await res.blob()
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -156,7 +158,7 @@ function PublicSelectionGallery({
     setIsDownloadingAll(true)
     try {
       if (downloadMode === 'files' && canDirectDownload) {
-        const result = await directDownloadViaManifest(endpoint, { imageIds })
+        const result = await directDownloadViaManifest(endpoint, { imageIds }, undefined, true)
         if (result && result.failed > 0) {
           alert(t('selection.downloadPartialFailed')
             .replace('{failed}', result.failed.toString())
@@ -167,7 +169,7 @@ function PublicSelectionGallery({
 
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-shoot-it-gallery': 'public' },
         body: JSON.stringify({ imageIds }),
       })
       if (!res.ok) throw new Error('Download failed')
@@ -427,7 +429,7 @@ function PublicSelectionGallery({
         )}
       </div>
 
-      {selectedImageId && selectedIndex>=0 && <SightingViewer images={filteredImages} projectId={projectId} active={selectedImageId} setActive={setSelectedImageId} allowOriginal={allowDownload}/>}
+      {selectedImageId && selectedIndex>=0 && <SightingViewer images={filteredImages} projectId={projectId} active={selectedImageId} setActive={setSelectedImageId} allowOriginal={allowDownload} publicGallery/>}
     </div>
   )
 }

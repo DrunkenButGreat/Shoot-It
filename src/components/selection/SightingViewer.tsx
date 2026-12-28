@@ -31,6 +31,7 @@ function Pane({
   focus,
   pan,
   allowOriginal,
+  publicGallery = false,
 }: {
   photo: Photo;
   projectId: string;
@@ -38,6 +39,7 @@ function Pane({
   focus: Point;
   pan: (p: Point) => void;
   allowOriginal: boolean;
+  publicGallery?: boolean;
 }) {
   const { t } = useI18n(),
     proof = useProof(),
@@ -171,7 +173,7 @@ function Pane({
         )}
         {allowOriginal &&
           (ios ? (
-            <OriginalImageButton image={photo} />
+            <OriginalImageButton image={photo} publicGallery={publicGallery} />
           ) : (
             <a
               download={photo.filename}
@@ -196,12 +198,14 @@ export function SightingViewer({
   setActive,
   projectId,
   allowOriginal,
+  publicGallery = false,
 }: {
   images: Photo[];
   active: string;
   setActive: (id: string | null) => void;
   projectId: string;
   allowOriginal: boolean;
+  publicGallery?: boolean;
 }) {
   const { t } = useI18n(),
     dialog = useRef<HTMLDialogElement>(null),
@@ -332,6 +336,7 @@ export function SightingViewer({
                   if (linked) panRight(p);
                 }}
                 allowOriginal={allowOriginal}
+                publicGallery={publicGallery}
               />
             )}
             {b && (
@@ -346,6 +351,7 @@ export function SightingViewer({
                   if (linked) panLeft(p);
                 }}
                 allowOriginal={allowOriginal}
+                publicGallery={publicGallery}
               />
             )}
           </div>

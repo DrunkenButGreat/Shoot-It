@@ -1,3 +1,4 @@
+import { isPublicGalleryAction, recordGalleryRating } from '@/lib/gallery-activity'
 import { createHash, randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -86,6 +87,10 @@ export async function POST(request: NextRequest, context: Context) {
           await tx.proofList.update({ where: { id: listId }, data: { submittedAt: new Date(), name: viewer.name || cmd.name } })
           // Invalidate any older serializable folder-deletion snapshot waiting for our project lock.
           await tx.project.update({ where: { id }, data: { updatedAt: new Date() } })
+        }
+        if (project.isPublic && project.showSelectionPublicly && isPublicGalleryAction(request)) {
+          const kind = cmd.action === 'rate' ? 'RATED' : cmd.action === 'note' ? 'COMMENTED' : 'SUBMITTED'
+          await recordGalleryRating(tx, id, kind)
         }
       }
       return NextResponse.json({ ok: true })

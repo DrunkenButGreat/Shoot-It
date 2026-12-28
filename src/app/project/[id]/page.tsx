@@ -2,11 +2,12 @@ import { CastingLaunch } from "@/components/applications/CastingLaunch";
 import { castingUrl } from "@/lib/casting";
 import { getParticipantPortrait } from "@/lib/participant-portrait";
 import { auth } from "@/auth";
+import { GalleryActivityCard } from "@/components/projects/GalleryActivityCard";
 import { ProjectActions } from "@/components/projects/ProjectActions";
 import { ProjectCover } from "@/components/projects/ProjectCover";
 import { PublicLinkCard } from "@/components/projects/PublicLinkCard";
 import { getDictionary, getLocale } from "@/lib/i18n";
-import { canAccessProject } from "@/lib/permissions";
+import { canAccessProject, canEditProject } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -80,6 +81,7 @@ export default async function ProjectPage({
   if (!project) redirect("/dashboard");
   const projectDate = project.date ? new Date(project.date) : null;
   const isOwner = project.ownerId === session.user.id;
+  const canViewActivity = isOwner || await canEditProject(session.user.id, id);
   const hero = project.coverHidden ? null :
     project.brandingImage ||
     project.moodboardLinks[0]?.group.images[0]?.thumbnail ||
@@ -192,7 +194,7 @@ export default async function ProjectPage({
         </div>}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_330px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_330px]">
         <div className="min-w-0 space-y-4">
           <ProjectCover projectId={id} image={hero} editable={isOwner} positionX={project.coverPositionX} positionY={project.coverPositionY} />
           <section aria-label={dict.project.projectModules}>
@@ -254,7 +256,7 @@ export default async function ProjectPage({
             </div>
           </section>
         </div>
-        <aside className="space-y-5">
+        <aside className="min-w-0 space-y-5">
           <section className="studio-panel p-5">
             <h2 className="mb-4 text-lg font-bold text-slate-950">
               {dict.project.shootingDetails}
@@ -290,6 +292,7 @@ export default async function ProjectPage({
             </dl>
           </section>
           <PublicLinkCard project={{ shortCode: project.shortCode, isPublic: project.isPublic, owner: project.owner }} />
+          {canViewActivity && <GalleryActivityCard key={id} projectId={id} />}
         </aside>
       </div>
     </main>

@@ -1,3 +1,4 @@
+import { GalleryVisit } from '@/components/public/GalleryVisit'
 import { auth } from "@/auth"
 import prisma from "@/lib/prisma"
 import { canAccessProject } from "@/lib/permissions"
@@ -122,6 +123,7 @@ export default async function PublicResultsPage({
                 </div>
             </div>
 
+            {project.isPublic && project.showResultsPublicly && <GalleryVisit projectId={project.id} section="results" />}
             <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 relative z-30">
                 <Card className="border-none shadow-xl overflow-hidden bg-white/80 backdrop-blur-md">
                     <CardContent className="pt-6">

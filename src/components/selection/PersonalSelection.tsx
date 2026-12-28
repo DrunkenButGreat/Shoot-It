@@ -25,7 +25,7 @@ export function useRatedImages<T extends { id: string }>(images: T[]) {
   }), [images, ratings])
 }
 
-export function PersonalSelection({ projectId, children }: { projectId: string; children: ReactNode }) {
+export function PersonalSelection({ projectId, children, publicGallery = false }: { projectId: string; children: ReactNode; publicGallery?: boolean }) {
   const { t } = useI18n()
   const [state, setState] = useState<State | null>(null)
   const [error, setError] = useState('')
@@ -54,7 +54,7 @@ export function PersonalSelection({ projectId, children }: { projectId: string; 
     if (pending.current) return false
     pending.current = true; setBusy(true); setError('')
     try {
-      const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) })
+      const result = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(publicGallery ? { 'x-shoot-it-gallery': 'public' } : {}) }, body: JSON.stringify(command) })
       if (!result.ok) { setError((await result.json()).error || 'failed'); await load(); return false }
       await load(); return true
     } catch { setError('failed'); return false }

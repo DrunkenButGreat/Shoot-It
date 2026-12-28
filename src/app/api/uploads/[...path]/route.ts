@@ -1,3 +1,4 @@
+import { recordGallerySingleDownload } from '@/lib/gallery-activity'
 import { NextRequest, NextResponse } from 'next/server'
 import { stat, open, realpath } from 'node:fs/promises'
 import path from 'node:path'
@@ -74,6 +75,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         'Cache-Control': 'private, no-store', 'Vary': 'Cookie', 'X-Content-Type-Options': 'nosniff',
       }
       if (range) headers['Content-Range'] = `bytes ${start}-${end}/${size}`
+      if (request.nextUrl.searchParams.get('galleryDownload') === '1' &&
+          request.headers.get('sec-fetch-site') !== 'cross-site' &&
+          (parts[0] === 'selection' || parts[0] === 'results') && start === 0) {
+        await recordGallerySingleDownload(url, parts[0]).catch(error => {
+          console.error('Could not record gallery file download', error)
+        })
+      }
       const stream = handle.createReadStream({ ...(size ? { start, end } : {}), autoClose: true, signal: request.signal })
       return new NextResponse(Readable.toWeb(stream) as ReadableStream, { status: range ? 206 : 200, headers })
     } catch (error) { await handle.close(); throw error }

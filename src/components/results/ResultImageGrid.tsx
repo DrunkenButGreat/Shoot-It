@@ -1,5 +1,6 @@
 "use client";
 
+import { galleryDownloadUrl } from "@/lib/gallery-download-url";
 import { LightboxOriginalImageButton } from "@/components/LightboxOriginalImageButton";
 
 import { imagePreviewSource } from "@/lib/image-preview";
@@ -37,6 +38,7 @@ export function ResultImageGrid({
   onToggleSelect,
   onDelete,
   showDelete = true,
+  publicGallery = false,
   projectId,
   onInspect,
   layout = "masonry",
@@ -47,6 +49,7 @@ export function ResultImageGrid({
   onToggleSelect: (id: string) => void;
   onDelete?: (id: string) => void;
   showDelete?: boolean;
+  publicGallery?: boolean;
   projectId: string;
   layout?: string;
   onInspect?: (id: string) => void;
@@ -195,7 +198,7 @@ export function ResultImageGrid({
         index={index}
         open={index >= 0}
         close={() => setIndex(-1)}
-        toolbar={{ buttons: [<LightboxOriginalImageButton key="original" images={allImages} />, "close"] }}
+        toolbar={{ buttons: [<LightboxOriginalImageButton key="original" images={allImages} publicGallery={publicGallery} />, "close"] }}
         carousel={{ preload: 0 }}
         plugins={[Video]}
         slides={allImages.map((img) =>
@@ -206,12 +209,12 @@ export function ResultImageGrid({
                 width: img.width || undefined,
                 height: img.height || undefined,
                 sources: [{ src: img.path, type: videoMimeFor(img.path) }],
-                downloadUrl: img.path,
+                downloadUrl: publicGallery ? galleryDownloadUrl(img.path) : img.path,
                 title: img.filename,
               }
             : {
                 src: imagePreviewSource(img),
-                downloadUrl: img.path,
+                downloadUrl: publicGallery ? galleryDownloadUrl(img.path) : img.path,
                 title: img.filename,
               },
         )}

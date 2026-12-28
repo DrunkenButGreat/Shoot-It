@@ -1,3 +1,4 @@
+import { isPublicGalleryAction, recordGalleryBatchDownload } from '@/lib/gallery-activity';
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import prisma from '@/lib/prisma';
@@ -96,6 +97,13 @@ export async function POST(
         : image.filename;
       return { image, relativePath };
     });
+
+    if (isPublicAccess && isPublicGalleryAction(request)) {
+      await recordGalleryBatchDownload(
+        projectId, 'selection', mode === 'manifest' ? 'DOWNLOAD_FILES' : 'DOWNLOAD_ZIP',
+        items.map(({ relativePath }) => relativePath.split(path.sep).join('/')),
+      );
+    }
 
     // Manifest mode: return the file list for client-side direct download.
     if (mode === 'manifest') {
