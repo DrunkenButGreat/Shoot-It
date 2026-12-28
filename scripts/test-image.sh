@@ -52,9 +52,9 @@ tar -xf "$work/uploads.tar" -C "$work/restored"
 [ "$(cat "$work/restored/smoke.txt")" = synthetic-upload ]
 # Recreate the stock 1.8 schema, retaining the existing user and uploads.
 sql 'ALTER TABLE "SelectionImage" DROP COLUMN "capturedAt";
-DROP TABLE "ModelListEntry", "ModelImage", "Casting";
+DROP TABLE "GalleryActivity", "ModelListEntry", "ModelImage", "Casting";
 ALTER TABLE "User" DROP COLUMN "modelData", DROP COLUMN "profileType", DROP COLUMN "listedAsModel";
-DROP TYPE "ProfileType", "ModelListKind";
+DROP TYPE "GalleryActivityKind", "GalleryActivitySection", "ProfileType", "ModelListKind";
 ALTER TABLE "ProjectApplication" DROP COLUMN "modelData", DROP COLUMN "usesModelProfile";
 ALTER TABLE "ApplicationImage" DROP COLUMN "isPola";
 DROP TABLE "VersionApproval", "ResultVersion", "DeliveryLink", "PlanItem", "ProofNote", "ProofPick", "ProofList"; ALTER TABLE "SelectionImage" DROP COLUMN "editStatus"; ALTER TABLE "Project" DROP COLUMN "selectionTarget", DROP COLUMN "selectionDue", DROP COLUMN "isTemplate";
