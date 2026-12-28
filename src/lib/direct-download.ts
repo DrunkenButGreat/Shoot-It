@@ -15,16 +15,21 @@ export function supportsDirectDownload(): boolean {
 export async function directDownloadViaManifest(
   endpoint: string,
   body: Record<string, unknown>,
-  onProgress?: (done: number, total: number) => void
+  onProgress?: (done: number, total: number) => void,
+  publicGallery = false,
 ): Promise<{ failed: number } | null> {
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...body, mode: 'manifest' }),
-  })
-  if (!res.ok) throw new Error('Failed to load download manifest')
-  const { files } = (await res.json()) as { files: DownloadFile[] }
-  return downloadToDirectory(files, onProgress)
+  const loadFiles = async () => {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(publicGallery ? { 'x-shoot-it-gallery': 'public' } : {}) },
+      body: JSON.stringify({ ...body, mode: 'manifest' }),
+    })
+    if (!res.ok) throw new Error('Failed to load download manifest')
+    const { files } = (await res.json()) as { files: DownloadFile[] }
+    return files
+  }
+  // Ask for the destination first in the public gallery. Cancelling the picker is not a request.
+  return downloadToDirectory(publicGallery ? loadFiles : await loadFiles(), onProgress)
 }
 
 /**
@@ -35,7 +40,7 @@ export async function directDownloadViaManifest(
  * Returns the number of failed files, or `null` if the user cancelled the picker.
  */
 export async function downloadToDirectory(
-  files: DownloadFile[],
+  source: DownloadFile[] | (() => Promise<DownloadFile[]>),
   onProgress?: (done: number, total: number) => void
 ): Promise<{ failed: number } | null> {
   let root: any
@@ -46,6 +51,8 @@ export async function downloadToDirectory(
     if (e?.name === 'AbortError') return null
     throw e
   }
+
+  const files = typeof source === 'function' ? await source() : source
 
   // Cache directory handles so parallel writes don't race on creating folders.
   const dirCache = new Map<string, any>()

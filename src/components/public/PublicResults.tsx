@@ -108,14 +108,14 @@ export function PublicResults({ projectId }: { projectId: string }) {
     const body = { imageIds: Array.from(selectedImageIds), folderIds: [] };
     try {
       if (downloadMode === "files" && canDirectDownload) {
-        await directDownloadViaManifest(endpoint, body);
+        await directDownloadViaManifest(endpoint, body, undefined, true);
         return;
       }
 
       const response = await fetch(endpoint, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
+          "Content-Type": "application/json", "x-shoot-it-gallery": "public",
         },
         body: JSON.stringify(body),
       });
@@ -314,6 +314,7 @@ export function PublicResults({ projectId }: { projectId: string }) {
                 selectedIds={selectedImageIds}
                 onToggleSelect={toggleImageSelection}
                     showDelete={false}
+                publicGallery
                 projectId={projectId}
                 layout={galleryLayout}
               />

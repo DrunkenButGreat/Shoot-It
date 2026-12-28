@@ -1,3 +1,4 @@
+import { GalleryVisit } from '@/components/public/GalleryVisit'
 import { getParticipantPortrait } from "@/lib/participant-portrait";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
@@ -136,6 +137,7 @@ export default async function PublicProjectPage({
           : undefined
       }
     >
+      {project.isPublic && <GalleryVisit projectId={project.id} section="overview" />}
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <BrandMark />
