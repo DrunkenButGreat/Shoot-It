@@ -52,6 +52,7 @@ tar -xf "$work/uploads.tar" -C "$work/restored"
 [ "$(cat "$work/restored/smoke.txt")" = synthetic-upload ]
 # Recreate the stock 1.8 schema, retaining the existing user and uploads.
 sql 'ALTER TABLE "SelectionImage" DROP COLUMN "capturedAt";
+ALTER TABLE "User" DROP COLUMN "publicProfileEnabled";
 DROP TABLE "ModelListEntry", "ModelImage", "Casting";
 ALTER TABLE "User" DROP COLUMN "modelData", DROP COLUMN "profileType", DROP COLUMN "listedAsModel";
 DROP TYPE "ProfileType", "ModelListKind";
@@ -63,7 +64,7 @@ DROP TABLE "ProjectVisit", "SiteSettings", "FileCleanupJob", "PocketIdSettings";
 DROP INDEX "SelectionFolder_root_name_key", "SelectionFolder_child_name_key", "ResultFolder_root_name_key", "ResultFolder_child_name_key";
 DROP INDEX "SelectionImage_path_idx"; DROP INDEX "SelectionImage_thumbnail_idx"; DROP INDEX "ResultFile_path_idx"; DROP INDEX "ResultFile_thumbnail_idx"; DROP INDEX "MoodboardImage_path_idx"; DROP INDEX "MoodboardImage_thumbnail_idx"; DROP INDEX "ParticipantImage_path_idx"; DROP INDEX "ParticipantImage_thumbnail_idx"; DROP INDEX "ApplicationImage_path_idx"; DROP INDEX "ApplicationImage_thumbnail_idx";
 DROP TYPE "RegistrationMode"; ALTER TABLE "User" DROP COLUMN "isAdmin", DROP COLUMN "isOwner", DROP COLUMN "brandingColor", DROP COLUMN "brandingImage";
-ALTER TABLE "Project" DROP COLUMN IF EXISTS "coverHidden", DROP COLUMN IF EXISTS "coverPositionX", DROP COLUMN IF EXISTS "coverPositionY";
+ALTER TABLE "Project" DROP COLUMN IF EXISTS "coverHidden", DROP COLUMN IF EXISTS "coverPositionX", DROP COLUMN IF EXISTS "coverPositionY", DROP COLUMN IF EXISTS "coverSize";
 ALTER TABLE "Project" DROP COLUMN "brandingColor", DROP COLUMN "brandingImage", DROP COLUMN "allowSelectionDownload", DROP COLUMN "showSelectionFolders";
 ALTER TABLE "MoodboardImage" DROP COLUMN "isVideo", DROP COLUMN "duration";
 ALTER TABLE "ResultFile" DROP COLUMN "isVideo", DROP COLUMN "duration";' >/dev/null

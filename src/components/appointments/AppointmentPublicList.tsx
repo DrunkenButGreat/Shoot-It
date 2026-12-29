@@ -1,82 +1,57 @@
-'use client'
+"use client"
 
-import React from 'react'
-import { Card, CardContent } from '@/components/ui/card'
-import { Clock, Calendar as CalendarIcon, Check, X } from 'lucide-react'
-import { useI18n } from '@/components/I18nProvider'
+import { Check, X } from "lucide-react"
+import { useI18n, useTimeZone } from "@/components/I18nProvider"
 
 interface Slot {
-    id: string
-    startTime: string
-    endTime: string
-    responses?: { status: string }[]
+  id: string
+  startTime: Date
+  endTime: Date
+  accepted: number
+  rejected: number
 }
 
-interface AppointmentPublicListProps {
-    slots: Slot[]
-    locale: string
+export function ScheduleTime({ date }: { date: Date }) {
+  const { locale } = useI18n()
+  const timeZone = useTimeZone()
+  return (
+    <time dateTime={date.toISOString()} className="shrink-0 tabular-nums">
+      {date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", timeZone, timeZoneName: "short" })}
+    </time>
+  )
 }
 
-export function AppointmentPublicList({ slots, locale }: AppointmentPublicListProps) {
-    const { dictionary: dict } = useI18n()
-
-    if (slots.length === 0) {
+export function AppointmentPublicList({ slots }: { slots: Slot[] }) {
+  const { t, locale } = useI18n()
+  const timeZone = useTimeZone()
+  const day = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone })
+  const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", timeZone, timeZoneName: "short" })
+  return (
+    <ul className="max-w-3xl space-y-3">
+      {slots.map((slot, index) => {
+        const date = day.format(slot.startTime)
         return (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-white py-12 text-center">
-                <CalendarIcon className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-                <p className="text-gray-500 font-medium">{dict.project.noAppointmentsSet || 'Noch keine Terminvorschläge vorhanden.'}</p>
+          <li key={slot.id}>
+            {(!index || date !== day.format(slots[index - 1].startTime)) && (
+              <h3 className="mb-3 font-bold">{date}</h3>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 tabular-nums">
+              {/* Node and mobile browsers can use different spaces around the dash and AM/PM. */}
+              <span>{clock.formatRange(slot.startTime, slot.endTime).replace(/\s/g, " ")}</span>
+              <span className="flex items-center gap-4 text-sm">
+                <span className="flex items-center gap-1">
+                  <Check className="h-5 w-5 text-green-700" aria-hidden="true" />
+                  <span className="sr-only">{t("common.accepted")}</span> {slot.accepted}
+                </span>
+                <span className="flex items-center gap-1">
+                  <X className="h-5 w-5 text-red-700" aria-hidden="true" />
+                  <span className="sr-only">{t("common.rejected")}</span> {slot.rejected}
+                </span>
+              </span>
             </div>
+          </li>
         )
-    }
-
-    // Group slots by day
-    const groupedSlots = slots.reduce((acc: Record<string, Slot[]>, slot) => {
-        const date = new Date(slot.startTime).toDateString()
-        if (!acc[date]) acc[date] = []
-        acc[date].push(slot)
-        return acc
-    }, {})
-
-    // Sort dates
-    const sortedDates = Object.keys(groupedSlots).sort((a, b) => new Date(a).getTime() - new Date(b).getTime())
-
-    return (
-        <div className="space-y-8">
-            {sortedDates.map((dateStr) => (
-                <div key={dateStr} className="space-y-4">
-                    <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest px-2">
-                        {new Date(dateStr).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}
-                    </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                        {groupedSlots[dateStr].sort((a: Slot, b: Slot) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()).map((slot: any) => (
-                            <Card key={slot.id} className="group overflow-hidden bg-white transition-colors hover:border-slate-300">
-                                <CardContent className="p-4 flex items-center gap-4">
-                                    <div className="shrink-0 flex flex-col items-center gap-1">
-                                        <div className="flex items-center gap-1 bg-green-500/10 text-green-700 px-2 py-0.5 rounded-full border border-green-500/20 text-[10px] font-bold">
-                                            <Check className="h-2.5 w-2.5" />
-                                            <span>{(slot.responses || []).filter((r: any) => r.status === 'ACCEPTED').length}</span>
-                                        </div>
-                                        <div className="flex items-center gap-1 bg-red-500/10 text-red-700 px-2 py-0.5 rounded-full border border-red-500/20 text-[10px] font-bold">
-                                            <X className="h-2.5 w-2.5" />
-                                            <span>{(slot.responses || []).filter((r: any) => r.status === 'REJECTED').length}</span>
-                                        </div>
-                                    </div>
-                                    <div className="w-px h-10 bg-gray-100 mx-2" />
-                                    <div className="rounded-lg bg-blue-50 p-3 text-blue-600 transition-colors group-hover:bg-blue-600 group-hover:text-white">
-                                        <Clock className="h-5 w-5" />
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-black text-gray-900">
-                                            {new Date(slot.startTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })} - {new Date(slot.endTime).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
-                                        </p>
-                                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{dict.project.availableTime || 'Verfügbarer Zeitraum'}</p>
-                                    </div>
-                                </CardContent>
-                            </Card>
-                        ))}
-                    </div>
-                </div>
-            ))}
-        </div>
-    )
+      })}
+    </ul>
+  )
 }

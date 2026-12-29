@@ -13,7 +13,7 @@ Optional Pocket ID sign-in can be configured in the administration UI. See the [
 
 PhotoShoot Organizer is a self-hosted platform designed specifically for photographers and creative teams to manage all aspects of photoshoots, from initial planning to final delivery.
 
-**Current version: 1.31.0.** See [CHANGELOG.md](CHANGELOG.md) for release changes and the [upgrade guide](deploy/UPDATES.md) for deployment and recovery.
+**Current version: 1.32.0.** See [CHANGELOG.md](CHANGELOG.md) for release changes and the [upgrade guide](deploy/UPDATES.md) for deployment and recovery.
 
 ## ✨ Features
 
@@ -29,6 +29,7 @@ PhotoShoot Organizer is a self-hosted platform designed specifically for photogr
   - Create, read, update, and delete projects
   - Dashboard with project grid view
   - Public short URLs for sharing
+  - Public project pages highlight active casting calls first, followed by shared results or image selection. Guests can expand the other shared sections.
   - Search and filter capabilities
   - Project statistics and counts
   - Localized storage sizes on project cards, including shared projects
@@ -76,8 +77,9 @@ PhotoShoot Organizer is a self-hosted platform designed specifically for photogr
 
 ### Casting calls and model profiles
 
+- **Public profile page** is optional for both account types. Enable it in your profile settings, save and copy the link. Visitors see your name and your own public projects with an active casting call or general applications enabled. Archived projects and templates are excluded. Disabling the page leaves individual project and casting links unchanged.
 - **Project owners** can start a casting call on the project overview. The link opens the full public project page. Check which sections are public before confirming publication. Ending the call invalidates the link and returns previously private projects to private. The separate project setting for general applications stays unchanged.
-- **Compensation** is required when publishing or editing a casting call. Choose a fee in EUR per model for the entire shoot or an unpaid TfP shoot. Applicants can see the terms above the brief. Existing calls keep their original text and link until updated.
+- **Compensation** is required when publishing or editing a casting call. Choose a fee in EUR per model for the entire shoot or an unpaid TfP shoot. Applicants can see the terms alongside the brief. Existing calls keep their original text and link until updated.
 - **Models** can choose their profile type at signup or under Profile. A model application needs a main pola, height, bust, waist and hips in cm. Daily rates in EUR are optional. Profile applications and favorites saved from them show the latest shared data. Switching to a studio profile hides the model photos and measurements.
 - **Studios** can open the model directory to search their applicants, favorites and profiles explicitly listed for studios. Opting out removes discovery access. Applications and favorites created from them are independent of that setting. A block applies only to future submissions to projects of that owner.
 - The radius filter estimates straight-line distances locally from German place names and postal codes using [adapted GeoNames data](src/lib/model-locations.LICENSE.txt). Use a postal code for ambiguous locations. The date filter requires availability for the entire requested period.
@@ -627,12 +629,18 @@ Ergebnisdateien lassen sich als Original und Fotos zusätzlich als Web-JPEG (max
 
 Beim Upgrade werden vorhandene Sterne und Farben dem zuletzt gespeicherten Urheber zugeordnet. Frühere, bereits überschriebene Bewertungen sind nicht rekonstruierbar. Alte Herzen ohne Bewertung werden grün; der Umfang abgeschlossener Abgaben bleibt unverändert. Frühere Gastbewertungen bleiben als separate historische Gastlisten sichtbar.
 
+## Projektübersicht
+
+Die Übersicht ordnet die Werkzeuge in **Plan → Shoot → Select → Deliver**. Neue Projekte beginnen bei **Plan**. Ab dem Shootingtermin oder dem ersten abgehakten Motiv ist **Shoot** aktiv. Mit Bildern in der Auswahl wechselt die Markierung zu **Select**, mit Ergebnisdateien zu **Deliver**. Ein Klick auf eine Phase ändert nur die Ansicht im aktuellen Link. Auf dem Smartphone klappt die gewählte Phase auf.
+
+Unter **Team & Verträge** stehen Beteiligte und Verträge. Projektbesitzer verwalten dort auch Castings und Bewerbungen. Über **Titelbild anpassen** können sie den Bildausschnitt und die Höhe des Titelbilds für das Projekt speichern.
+
 ## Sichtung, Set und Bildabnahme
 
 In der Auswahl öffnet ein Klick die Sichtung mit rechtem Bildstreifen. Shift-Klick oder **Vergleichsbild wählen** zeigt einen zweiten Kandidaten; weitere Shift-Klicks tauschen nur diesen aus. Normal klicken für ein neues Einzelbild. **G** oder **Esc** führt zur Galerie zurück. Bei **100 %** verschiebt Ziehen den Ausschnitt; der gekoppelte Ausschnitt ist abschaltbar. Ohne Originalberechtigung wird nur die Vorschau vergrößert. **Stelle markieren** platziert einen nummerierten Retuschewunsch im Bild. Abgegebene Listen sind schreibgeschützt.
 
 Unter **Bewertungen anzeigen → Zwei Personen vergleichen** lassen sich deren Bewertungen nebeneinander lesen oder nur Unterschiede anzeigen. Der Kontaktbogen enthält alle gefilterten Bilder (auch noch nicht geladene Galeriezeilen); optional eine Person wählen und im Druckdialog als PDF speichern.
 
-Unter **Set & Bildabnahme → Am Set** Referenzbilder aus verknüpften Moodboards und Personen zuordnen, den nächsten Callsheet-Punkt ansehen und Motive abhaken. Vor dem Shooting **Tagesplan mit Referenzbildern offline speichern**: Die HTML-Datei enthält den Plan und verkleinerte Bilder, lässt sich ohne Verbindung öffnen und ist eine private Momentaufnahme. Änderungen im Projekt benötigen eine Verbindung.
+Unter **Shoot → Am Set** Referenzbilder aus verknüpften Moodboards und Personen zuordnen, den nächsten Callsheet-Punkt ansehen und Motive abhaken. Mit **Tagesplan mit Referenzbildern offline speichern** lässt sich vor dem Shooting eine private HTML-Datei mit dem Plan und verkleinerten Bildern herunterladen. Änderungen im Projekt benötigen eine Verbindung.
 
-Unter **Bildabnahme** Ergebnisordner hochladen, eindeutige Dateinamensvorschläge prüfen oder eine Quelle manuell wählen. Die Bestellliste zählt jedes Bild aus verbindlichen Abgaben einmal. Jede Zuordnung erzeugt eine Version. Angemeldete Projektmitglieder können Versionen vergleichen und ihre persönliche Freigabe pro Datei hinterlegen. Eine neue Version übernimmt keine Freigaben.
+Unter **Deliver → Bildabnahme** Ergebnisordner hochladen, eindeutige Dateinamensvorschläge prüfen oder eine Quelle manuell wählen. Die Bestellliste zählt jedes Bild aus verbindlichen Abgaben einmal. Jede Zuordnung erzeugt eine Version. Angemeldete Projektmitglieder können Versionen vergleichen und ihre persönliche Freigabe pro Datei hinterlegen. Eine neue Version übernimmt keine Freigaben.

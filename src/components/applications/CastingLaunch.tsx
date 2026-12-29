@@ -133,7 +133,7 @@ export function CastingLaunch({
   }
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
       {url && budgetCents != null && (
         <div className="w-full sm:text-right">
           <CastingBudget cents={budgetCents} />
@@ -163,7 +163,9 @@ export function CastingLaunch({
           <Button
             type="button"
             disabled={busy || inactive}
-            variant={url ? "outline" : "default"}
+            variant="outline"
+            size="sm"
+            className="rounded-lg border-slate-200 bg-white px-2 text-xs text-primary hover:text-blue-800 sm:px-3 sm:text-[13px] [@media(pointer:coarse)]:min-h-11"
           >
             <Megaphone aria-hidden="true" />
             {title}

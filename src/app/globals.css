@@ -140,10 +140,6 @@
   max-height: calc(220px * var(--gallery-scale, 1));
   object-fit: contain;
 }
-.shootit-gallery-overview .shootit-gallery-grid {
-  --gallery-preview-height: calc(160px * var(--gallery-scale, 1));
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc((100% - 24px) / 3 * var(--gallery-scale, 1))), 1fr));
-}
 @media (max-width: 639px) {
   .shootit-gallery-grid {
     --gallery-preview-height: calc(170px * var(--gallery-scale, 1));
@@ -153,8 +149,4 @@
   .shootit-gallery-masonry { grid-template-columns: repeat(auto-fill, minmax(min(100%, calc((100% - 10px) / 2 * var(--gallery-scale, 1))), 1fr)); gap: 10px; }
   .shootit-gallery-masonry .shootit-gallery-media :is(img, video) { max-height: calc(180px * var(--gallery-scale, 1)); }
   .shootit-gallery-justified { --gallery-preview-height: calc(150px * var(--gallery-scale, 1)); gap: 10px; }
-  .shootit-gallery-overview .shootit-gallery-grid {
-    --gallery-preview-height: calc(120px * var(--gallery-scale, 1));
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc((100% - 20px) / 3 * var(--gallery-scale, 1))), 1fr));
-  }
 }

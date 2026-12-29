@@ -1,5 +1,7 @@
 // Offline rendering checks; no server, account, network, or database access.
 // Run with: node scripts/test-design.cjs
+// Keep server rendering in a non-UTC environment to catch device-time hydration mismatches.
+process.env.TZ = 'America/Los_Angeles';
 const assert = require('node:assert/strict');
 const { readFileSync, existsSync } = require('node:fs');
 const { resolve, dirname } = require('node:path');
@@ -33,10 +35,20 @@ function load(file, overrides = {}) {
 }
 
 const { I18nProvider } = load('src/components/I18nProvider');
+const view = new URLSearchParams();
+const { ProjectWorkflow } = load('src/components/projects/ProjectWorkflow', {
+  'next/navigation': { useSearchParams: () => view },
+});
+const { ProjectDetails } = load('src/components/projects/ProjectDetails');
+const { Production } = load('src/components/projects/Production', {
+  'next/navigation': { useSearchParams: () => view, useRouter: () => ({}) },
+  '@/components/moodboard/ImageUpload': () => null,
+});
 const { ImageCard } = load('src/components/selection/ImageCard');
 const { ParticipantCard } = load('src/components/participants/ParticipantCard');
 const { PasswordInput } = load('src/components/auth/PasswordInput');
 const { CallsheetContent } = load('src/components/callsheet/CallsheetContent');
+const { AppointmentPublicList, ScheduleTime } = load('src/components/appointments/AppointmentPublicList');
 const { PublicSelection } = load('src/components/public/PublicSelection');
 const { PublicGallery } = load('src/components/public/PublicGallery');
 const { ResultsContent } = load('src/components/results/ResultsContent');
@@ -85,6 +97,54 @@ for (const locale of ['de', 'en']) {
   const dictionary = load(`src/dictionaries/${locale}.json`);
   const render = (component, props) => renderToStaticMarkup(React.createElement(I18nProvider,
     { initialLocale: locale, initialDictionary: dictionary }, React.createElement(component, props)));
+  const overview = {
+    projectId: 'shoot', shootStarted: false, selectionCount: 0, previews: [],
+    resultCount: 0, participantCount: 1, contractCount: 0,
+  };
+  const activePhase = html => {
+    assert.equal((html.match(/aria-pressed="true"/g) || []).length, 1);
+    return html.match(/aria-pressed="true" aria-controls="phase-(\w+)"/)?.[1];
+  };
+  const newProject = render(ProjectWorkflow, overview);
+  assert.equal(activePhase(newProject), 'plan');
+  assert.ok(newProject.includes(dictionary.common.noImages));
+  assert.ok(newProject.includes(dictionary.overview.onePerson));
+  assert.doesNotMatch(newProject, /\/shoot\/(applications|appointments)/);
+  assert.equal(activePhase(render(ProjectWorkflow, { ...overview, shootStarted: true })), 'shoot');
+  const photos = { ...overview, selectionCount: 1282, previews: ['/one.jpg', '/two.jpg', '/three.jpg'] };
+  const selection = render(ProjectWorkflow, { ...photos, pendingApplications: 0, appointmentCount: 1 });
+  assert.equal(activePhase(selection), 'select');
+  assert.ok(selection.includes(dictionary.overview.noneOpen));
+  assert.ok(selection.includes(dictionary.overview.oneAppointment));
+  assert.ok(selection.includes((1282).toLocaleString(locale)));
+  assert.equal((selection.match(/<img /g) || []).length, 3);
+  for (const route of ['plan', 'moodboard', 'appointments', 'callsheet', 'production?tab=set', 'selection',
+                      'production?tab=delivery', 'results', 'applications', 'participants', 'contracts']) {
+    assert.ok(selection.includes(`href="/project/shoot/${route}"`), route);
+  }
+  assert.doesNotMatch(selection, /overview\.|studio\.|project\./);
+  assert.equal(activePhase(render(ProjectWorkflow, { ...photos, resultCount: 1 })), 'deliver');
+  view.set('phase', 'shoot');
+  assert.equal(activePhase(render(ProjectWorkflow, photos)), 'shoot');
+  view.set('phase', 'invalid');
+  assert.equal(activePhase(render(ProjectWorkflow, photos)), 'select');
+  view.delete('phase');
+  const production = { initialTime: 0, id: 'shoot', name: 'Test', editor: false, ordered: [],
+    images: [], files: [], refs: [], people: [], shots: [], schedule: [], call: null, location: '' };
+  assert.ok(render(Production, production).includes(dictionary.studio.noShots));
+  view.set('tab', 'delivery');
+  assert.ok(render(Production, production).includes(dictionary.studio.noVersions));
+  view.set('tab', 'set');
+  assert.ok(render(Production, production).includes(dictionary.studio.noShots));
+  view.delete('tab');
+  for (const isPublic of [true, false]) {
+    const details = render(ProjectDetails, { owner: 'Example owner', date: '12.02.2027',
+      location: 'Studio', address: 'Example address', isPublic, publicUrl: '/p/test' });
+    assert.ok(details.includes(isPublic ? dictionary.projectForm.public : dictionary.projectForm.private));
+    assert.ok(details.includes(dictionary.overview.share));
+    assert.equal(details.split('Example owner').length, 2);
+    assert.ok(details.includes('Example address'));
+  }
   const planner = load('src/components/projects/ShootingPlan').ShootingPlan;
   const plan = { id:'p',items:[{id:'t',kind:'task',due:'2000-01-01',done:false,title:'Bring camera'}],images:[{id:'i',filename:'test.png',editStatus:'editing'}],files:[{id:'f',filename:'result.png',isVideo:false,expires:null}] };
   const editable = render(planner,{...plan,editor:true}), readOnly = render(planner,{...plan,editor:false});
@@ -92,9 +152,16 @@ for (const locale of ['de', 'en']) {
   assert.ok(!readOnly.includes(dictionary.plan.share)); assert.ok(readOnly.includes('/api/delivery/f?variant=web')); assert.ok(!editable.includes('plan.'));
   // Schedule timestamps must survive server serialization and render in the browser locale.
   const time = '2026-10-14T07:30:00.000Z';
+  const serverTime = new Date(time).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short', timeZone: 'UTC' });
+  assert.ok(render(Production, { ...production, call: time }).includes(serverTime));
   const schedule = scheduleItemSchema.parse({ time, activity: 'Lighting setup', notes: 'Test studio' });
   const callsheet = render(CallsheetContent, { projectId: 'test', initialCallsheet: { id: 'test', callTime: time, locationName: null, locationAddress: null, additionalNotes: null, scheduleItems: [{ id: 'item', ...schedule }] } });
-  assert.ok(callsheet.includes(new Date(time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })));
+  const utc = new Date(time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+  assert.ok(callsheet.includes(utc));
+  assert.ok(render(ScheduleTime, { date: new Date(time) }).includes(utc));
+  const appointments = render(AppointmentPublicList, { slots: [{ id: 'a', startTime: new Date(time),
+    endTime: new Date('2026-10-14T13:00:00Z'), accepted: 1, rejected: 0 }] });
+  assert.doesNotMatch(appointments, /[\u2009\u202f]/);
   assert.ok(callsheet.includes('Lighting setup'));
   assert.ok(callsheet.includes('Test studio'));
   assert.ok(!callsheet.includes('Invalid Date'));

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { CheckCircle2, ExternalLink, Loader2, RefreshCw, Send } from "lucide-react"
+import { ArrowRight, CheckCircle2, ExternalLink, Loader2, RefreshCw } from "lucide-react"
 import { useI18n } from "@/components/I18nProvider"
 import { ModelFieldsDetails, ModelFieldsForm } from "@/components/auth/ModelFieldsForm"
 import { Button } from "@/components/ui/button"
@@ -21,6 +21,8 @@ interface ApplicationFormProps {
   maxImages?: number
   siteKey?: string
   castingCode?: string
+  loginHref: string
+  className: string
   initialData?: { name?: string; email?: string }
 }
 
@@ -34,7 +36,7 @@ async function captchaToken(siteKey?: string) {
   return grecaptcha.execute(siteKey, { action: "application" }).catch(() => "")
 }
 
-export function ApplicationForm({ projectId, projectName, initialData, siteKey, castingCode, maxImages = 10 }: ApplicationFormProps) {
+export function ApplicationForm({ projectId, projectName, initialData, siteKey, castingCode, loginHref, className, maxImages = 10 }: ApplicationFormProps) {
   const { t } = useI18n()
   const signedIn = !!initialData?.email
   const [open, setOpen] = useState(false)
@@ -52,6 +54,7 @@ export function ApplicationForm({ projectId, projectName, initialData, siteKey, 
   const primary = liveProfile && profile.modelImages.find(image => image.kind === "POLA" && image.isPrimary)
   const missingMeasurements = liveProfile && !hasRequiredMeasurements(profile.modelData)
   const incomplete = liveProfile && (!primary || missingMeasurements)
+  const loginRequired = !signedIn && !siteKey
 
   useEffect(() => {
     if (!open) return
@@ -72,7 +75,7 @@ export function ApplicationForm({ projectId, projectName, initialData, siteKey, 
         if (!response.ok) throw new Error()
         const data: OwnProfile = await response.json()
         if (controller.signal.aborted) return
-        setModel(data.profileType === "MODEL")
+        setModel(!!castingCode || data.profileType === "MODEL")
         setProfile(data)
       } catch {
         if (!controller.signal.aborted) setError("profileError")
@@ -80,7 +83,7 @@ export function ApplicationForm({ projectId, projectName, initialData, siteKey, 
     }
     prefill()
     return () => controller.abort()
-  }, [open, signedIn, revision, siteKey])
+  }, [open, signedIn, revision, siteKey, castingCode])
 
   useEffect(() => {
     if (error) errorRef.current?.focus()
@@ -144,27 +147,31 @@ export function ApplicationForm({ projectId, projectName, initialData, siteKey, 
   return (
     <Dialog open={open} onOpenChange={changeDialog}>
       <DialogTrigger asChild>
-        <Button className="h-auto w-full gap-2 bg-blue-600 py-5 text-white hover:bg-blue-700">
-          <Send aria-hidden="true" />
-          {t("applications.applyNow")}
+        <Button className={className}>
+          {t(castingCode ? "publicProject.apply" : "applications.applyNow")}
+          <ArrowRight aria-hidden="true" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] w-[calc(100%-1rem)] overflow-y-auto p-4 [overflow-wrap:anywhere] sm:max-w-2xl sm:p-6">
+      <DialogContent className="max-h-[90dvh] w-[calc(100%-1rem)] overflow-y-auto rounded-xl bg-white p-4 [overflow-wrap:anywhere] sm:max-w-2xl sm:p-6 [&>button]:right-1 [&>button]:top-1 [&>button]:p-3.5 [&_input]:text-base [&_textarea]:text-base">
         <DialogHeader className="pr-6">
           {success && <CheckCircle2 className="mb-2 h-10 w-10 text-green-600" aria-hidden="true" />}
           <DialogTitle>{success ? t("applications.successTitle") : `${t("applications.applyFor")} ${projectName}`}</DialogTitle>
           <DialogDescription>
-            {success ? t("modelApply.received") : t("applications.formDescription")}
+            {success ? t("modelApply.received") : t(loginRequired ? "modelApply.unavailable" : "applications.formDescription")}
           </DialogDescription>
         </DialogHeader>
         {success ? (
           <Button type="button" onClick={() => changeDialog(false)}>{t("common.close")}</Button>
+        ) : loginRequired ? (
+          <Button asChild><a href={loginHref}>{t("auth.signIn")}</a></Button>
         ) : signedIn && !profile ? (
           <p role="status">{t(error ? "modelApply.profileError" : "auth.loadingProfile")}</p>
         ) : (
           <form onSubmit={submit} className="min-w-0 space-y-4">
-            {!signedIn && !siteKey && (
-              <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{t("modelApply.unavailable")}</p>
+            {!signedIn && (
+              <a className="inline-flex min-h-11 items-center font-semibold text-blue-700 underline" href={loginHref}>
+                {t("directory.login")}
+              </a>
             )}
             <fieldset disabled={sending} className="min-w-0 space-y-5 [&_input:not([type=radio])]:min-h-11">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -268,7 +275,7 @@ export function ApplicationForm({ projectId, projectName, initialData, siteKey, 
             )}
 
             <Button type="submit" className="h-auto w-full bg-blue-600 py-4 text-white hover:bg-blue-700"
-              disabled={sending || incomplete || (!signedIn && !siteKey)}>
+              disabled={sending || incomplete || loginRequired}>
               {sending && <Loader2 className="motion-safe:animate-spin" aria-hidden="true" />}
               {t(sending ? "applications.sending" : "applications.submit")}
             </Button>

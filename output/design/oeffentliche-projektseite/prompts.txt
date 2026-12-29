@@ -1,0 +1,40 @@
+Shoot-It · Öffentliche Projektseite
+ImageGen (integriert)
+
+1. projektseite-casting.png
+
+Use case: ui-mockup
+Create a polished, pixel-precise high-resolution desktop screenshot of one German-language public Shoot-It photo project page, landscape aspect ratio 3:2. The screenshot itself fills the canvas exactly. No browser chrome, mockup device, poster, annotations or outer framing. The screen should feel effortless to use and like a beautiful art-directed photographic invitation. Calm, luxury photo editorial meets a working, legible product interface. Intent: a model arriving via a public link immediately understands the brief, date, place, fee, and how to apply.
+
+Pure white page. Generous equal outside margins about 6.5%, exact aligned grid, thin pale grey rules, near-black ink and a single vivid royal blue action color (#2458E6). Use crisp modern sans-serif typography like Neue Haas Grotesk, generous spacing, accessible text sizes. No gradients, shadows, background patterns, panels, widgets or floating cards. No text over photos. Use only the German text in quotation marks below, without the quotation marks, spelled exactly as provided.
+Header: slim white bar. Left, a simple black four-corner viewfinder outline mark next to the bold wordmark "Shoot-It". Far right, a discreet dark text link "Team-Login" with a small log-in outline icon. Fine hairline divider beneath.
+Hero: one generously spaced balanced two-column spread on white, no enclosing card. Left column 44%, right 53%. Top and bottom of the content visually align with the photograph. In the left column:
+* Small blue dot followed by compact semibold blue text "Model gesucht" on white.
+* Big striking, tightly set, bold black single-line headline "Herbst am Meer" (the dominant type on the page).
+* With breathing room below the title, a short left-aligned two-line description in dark slate: "Wir fotografieren eine Modestrecke mit Strick und Leinen im letzten Licht des Tages."
+* Three very clear, evenly spaced left-aligned information lines in medium near-black type. Each has a small precise black outline icon on the left. Calendar icon and "16. Oktober 2027". Location pin icon and "St. Peter-Ording". Banknote icon and "350 € pro Model für das gesamte Shooting" with "350 €" slightly bolder.
+* One prominent vivid blue button, medium width, subtly rounded 8px corners, white semibold "Als Model bewerben" plus a slim white right arrow.
+Right column: one stunning large nearly square landscape cover photograph with subtle 10px rounded corners, no text. Close waist-up cinematic fashion portrait of an adult female model with windswept chestnut hair wearing an oversized sand-colored wool coat over a chunky cream knit at the North Sea on a golden autumn evening, gazing left toward the sea in three-quarter view. Soft blue-grey sky and waves, luminous warm side light on her face, natural skin texture, wind, sense of movement, analog film aesthetic like a high-end magazine, tasteful and real.
+Below the hero, one clear horizontal section, spanning the same width, with ample white space. Bold medium-large heading "Bildideen" on the left. On the right a modest text link "Alle 12 Bilder ansehen" followed by a thin right arrow. Under that, an immaculate single row of FOUR different same-size landscape editorial photographs with small matching rounded corners and narrow even white gutters. These are coordinated art-directed references with distinct compositions and warm sand, cream, blue tones. 1. Windblown beach grass and sand dune path toward blue sea. 2. Striking black and white close-up portrait of an adult woman with windblown strands across her face in profile. 3. Tactile close-up of cream knitted wool sweater sleeve and linen fabric lit by sun. 4. Wide landscape of a small full-length figure in a long camel coat walking along wet shoreline reflecting gold sunset. No badges or labels on images.
+Beneath this image strip finish the page with one understated collapsed row between thin neutral rules: small overlapping circular headshots, a semibold label "Team" and a small down chevron at the far right. Keep the row wholly visible, leave breathing room at the bottom.
+Everything should look like a real professional German desktop website screenshot, front-on, highly readable. Do not duplicate any words, dates, places, buttons or pictures. No additional navigation, sidebars, icons, tabs, email, form, logos, watermarks or extra text.
+
+2. projektseite.png
+Referenzbild 1 — projektseite-casting.png
+
+Use case: ui-mockup
+Image 1 is the edit target. Produce a finished, pixel-perfect German desktop web screenshot of this SAME public Shoot-It project page, now AFTER the shoot with finished pictures and no casting. Keep the distinctive large coastal cover photo at the right unchanged, the clean single-line "Herbst am Meer" headline, header with Shoot-It viewfinder mark and "Team-Login", crisp typography, white margins, left and right alignment and royal blue action color. Full screenshot only, landscape 3:2, no browser or device frame. Keep the same reliable calm visual style. Give all content enough breathing room to be very legible.
+
+Change the left project details:
+Remove the entire "Model gesucht" line, the money, the call to apply and any mention of models or casting. Replace the eyebrow above the title with a small circular photographer headshot and the unboxed modest dark grey byline "Ein Projekt von Lena Hansen".
+Title "Herbst am Meer".
+Below the title include the following short description in regular dark text on two lines: "Eine Modestrecke mit Strick und Leinen im letzten Licht des Tages."
+Keep the separate calendar and location lines "16. Oktober 2027" and "St. Peter-Ording" as in the original.
+The ONLY blue filled button is now "24 fertige Bilder ansehen" followed by a white right arrow. The project details and cover photo across the top together occupy about the upper half to 55% of the canvas.
+
+Completely replace the bottom section of the original starting below the hero with a clear, compact directory of FOUR full-width clickable rows on white like an elegant editorial index. No oversized photo strip. No section header. Use a fine light grey hairline between rows. There is generous whitespace and impeccable vertical alignment. Each row, from left to right: a clean black thin outline icon, bold black label, then a short muted charcoal helper text starting in a common middle column, small photo previews aligned to the right, and at the far right a discreet black arrow or chevron. Put the following exact German copy, no other text:
+1. Stacked photographs icon. "Bildauswahl"     "86 Aufnahmen aus dem Shooting"     three small separate landscape thumbnails with rounded corners showing the same model posing in beach portraits, then a right arrow at far right.
+2. Image icon. "Bildideen"     "Inspiration für Licht und Styling"     three small landscape thumbnails matching the previous size from the original mood board with dune grass, fabric and sunset, then a down chevron at far right.
+3. Two-person icon. "Team"     "Wer am Shooting beteiligt war"     three small overlapping round team portraits towards the right, then a down chevron at far right.
+4. Clock icon. "Tagesablauf"     "Treffpunkt und Zeiten"     no thumbnails, just a down chevron at far right aligned with the others.
+Keep all four rows fully on screen, with a little white space below the fourth. All text horizontal, correctly spelled German, pixel-sharp and in the same sans serif type family. Do not duplicate anything. No tabs, sidebar, filters, chips, disabled areas, other buttons, or extra text.

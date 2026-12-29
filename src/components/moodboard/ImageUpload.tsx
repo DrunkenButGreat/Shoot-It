@@ -372,6 +372,7 @@ export default function ImageUpload({
                         </div>
                     ) : (
                         <Button
+                            type="button"
                             variant="secondary"
                             size="sm"
                             disabled={isUploading || disabled}

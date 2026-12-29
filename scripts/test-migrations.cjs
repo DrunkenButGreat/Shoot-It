@@ -36,6 +36,8 @@ async function main() {
     return { db, command }
   }
   async function removeNewSchema(db) {
+    await db.$executeRawUnsafe('ALTER TABLE "User" DROP COLUMN "publicProfileEnabled"')
+    await db.$executeRawUnsafe('ALTER TABLE "Project" DROP COLUMN "coverSize"')
     await db.$executeRawUnsafe('DROP TABLE "ModelListEntry", "ModelImage", "Casting"')
     await db.$executeRawUnsafe('ALTER TABLE "User" DROP COLUMN "modelData", DROP COLUMN "profileType", DROP COLUMN "listedAsModel"')
     await db.$executeRawUnsafe('DROP TYPE "ProfileType", "ModelListKind"')
@@ -120,6 +122,7 @@ async function main() {
     assert.equal((await legacy.db.user.findUnique({ where: { id: later.id } })).isOwner, false)
     assert.equal((await legacy.db.registrationSettings.findUnique({ where: { id: 'global' } })).mode, 'CLOSED')
     assert.equal((await legacy.db.user.findUniqueOrThrow({ where: { id: old.id } })).profileType, 'STUDIO')
+    assert.equal(await legacy.db.user.count({ where: { publicProfileEnabled: true } }), 0)
     assert.equal((await legacy.db.user.findUniqueOrThrow({ where: { id: later.id } })).profileType, 'MODEL')
     legacy.command([migrate, 'baseline'], false)
     legacy.command([migrate, 'upgrade']) // already-baselined installations skip legacy SQL
@@ -162,6 +165,7 @@ async function main() {
     assert.equal(oldProject.coverHidden, false)
     assert.equal(oldProject.coverPositionX, 50)
     assert.equal(oldProject.coverPositionY, 50)
+    assert.equal(oldProject.coverSize, 'standard')
 
     const drift = database()
     drift.command([cli, 'db', 'push', '--skip-generate'])

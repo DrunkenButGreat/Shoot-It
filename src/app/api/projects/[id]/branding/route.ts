@@ -93,8 +93,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     try {
         const body = await request.json()
         if (body.action === 'position') {
-            const position = z.object({ x: z.number().int().min(0).max(100), y: z.number().int().min(0).max(100) }).parse(body)
-            await prisma.project.update({ where: { id }, data: { coverPositionX: position.x, coverPositionY: position.y } })
+            const position = z.object({
+                x: z.number().int().min(0).max(100),
+                y: z.number().int().min(0).max(100),
+                size: z.enum(['narrow', 'standard', 'large']).optional(),
+            }).parse(body)
+            await prisma.project.update({
+                where: { id, ownerId: session.user.id },
+                data: { coverPositionX: position.x, coverPositionY: position.y, coverSize: position.size },
+            })
             return NextResponse.json({ success: true })
         }
         const input = z.object({ source: sourceSchema, imageId: z.string().min(1).max(200) }).parse(body)

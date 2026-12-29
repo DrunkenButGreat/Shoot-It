@@ -15,6 +15,7 @@ const profileSchema = z.object({
   profileType: z.enum(["STUDIO", "MODEL"]).optional(),
   modelData: modelFieldsSchema.optional(),
   listedAsModel: z.boolean().optional(),
+  publicProfileEnabled: z.boolean().optional(),
 });
 
 export async function GET() {

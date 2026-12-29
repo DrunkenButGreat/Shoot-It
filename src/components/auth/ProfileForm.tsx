@@ -14,7 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { X } from "lucide-react";
+import { Copy, ExternalLink, X } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ProfileTypePicker } from "./ProfileTypePicker";
@@ -22,12 +22,15 @@ import { ModelFieldsForm } from "./ModelFieldsForm";
 import { ModelMedia } from "./ModelMedia";
 import { hasRequiredMeasurements, type ModelFields } from "@/lib/model-fields";
 import type { OwnProfile } from "@/lib/user-profile";
+import { profileInitials } from "@/lib/utils";
 
 export function ProfileForm({
   initial,
+  publicProfileUrl,
   children,
 }: {
   initial: OwnProfile;
+  publicProfileUrl: string;
   children?: React.ReactNode;
 }) {
   const { t } = useI18n();
@@ -46,14 +49,29 @@ export function ProfileForm({
     brandingImage: initial.brandingImage || "",
     profileType: initial.profileType,
     listedAsModel: initial.listedAsModel,
+    publicProfileEnabled: initial.publicProfileEnabled,
   });
+  const [copied, setCopied] = useState<boolean | null>(null);
   const [modelData, setModelData] = useState<ModelFields>(
     initial.modelData ?? {},
   );
   const [images, setImages] = useState(initial.modelImages);
   const [savedType, setSavedType] = useState(initial.profileType);
   const isModel = formData.profileType === "MODEL";
+  const visibilityChanged =
+    formData.publicProfileEnabled !== initial.publicProfileEnabled;
   const primary = images.find((image) => image.isPrimary);
+
+  async function copyProfileLink() {
+    try {
+      await navigator.clipboard.writeText(
+        new URL(publicProfileUrl, window.location.origin).href,
+      );
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -65,6 +83,9 @@ export function ProfileForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...formData,
+          publicProfileEnabled: visibilityChanged
+            ? formData.publicProfileEnabled
+            : undefined,
           modelData: isModel ? modelData : undefined,
         }),
       });
@@ -107,12 +128,7 @@ export function ProfileForm({
             />
           ) : (
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-slate-200 text-xl font-semibold">
-              {formData.name
-                .split(" ")
-                .filter(Boolean)
-                .map((part) => part[0])
-                .slice(0, 2)
-                .join("")}
+              {profileInitials(formData.name)}
             </div>
           )}
           <h2 className="break-words font-semibold">{formData.name}</h2>
@@ -216,6 +232,74 @@ export function ProfileForm({
                     </span>
                   </label>
                 )}
+                <div className="space-y-3 rounded-lg border bg-slate-50 p-4 text-sm">
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-5 w-5 shrink-0 accent-blue-700"
+                      disabled={isSaving}
+                      aria-labelledby="public-profile-label"
+                      aria-describedby="public-profile-hint"
+                      checked={formData.publicProfileEnabled}
+                      onChange={(event) => {
+                        setCopied(null);
+                        setFormData({
+                          ...formData,
+                          publicProfileEnabled: event.target.checked,
+                        });
+                      }}
+                    />
+                    <span>
+                      <strong id="public-profile-label">
+                        {t("publicProfile.enable")}
+                      </strong>
+                      <span
+                        id="public-profile-hint"
+                        className="mt-1 block max-w-prose text-slate-600"
+                      >
+                        {t("publicProfile.hint")}
+                      </span>
+                    </span>
+                  </label>
+                  {visibilityChanged ? (
+                    <p role="status" className="text-blue-800">
+                      {t(
+                        formData.publicProfileEnabled
+                          ? "publicProfile.saveToShare"
+                          : "publicProfile.saveToHide",
+                      )}
+                    </p>
+                  ) : (
+                    initial.publicProfileEnabled && (
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        <a
+                          href={publicProfileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex min-h-11 min-w-0 items-center gap-2 font-medium text-blue-700 hover:underline [overflow-wrap:anywhere]"
+                        >
+                          <ExternalLink
+                            aria-hidden="true"
+                            className="h-4 w-4 shrink-0"
+                          />
+                          {publicProfileUrl}
+                        </a>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-live="polite"
+                          onClick={copyProfileLink}
+                        >
+                          <Copy aria-hidden="true" />
+                          {t(copied ? "selection.copied" : "design.copyLink")}
+                        </Button>
+                        {copied === false && (
+                          <p role="alert">{t("publicProfile.copyFailed")}</p>
+                        )}
+                      </div>
+                    )
+                  )}
+                </div>
                 {savedType !== formData.profileType && (
                   <p role="status" className="text-sm text-blue-800">
                     {t(
@@ -426,7 +510,7 @@ export function ProfileForm({
                             }}
                             label={t("profile.uploadBanner")}
                             maxSize={5 * 1024 * 1024}
-                            className="w-full"
+                            className="h-auto w-full"
                           />
                           <p className="text-xs text-gray-400">
                             {t("profile.brandingImageHelp")}

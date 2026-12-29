@@ -10,60 +10,30 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Copy, ExternalLink, MoreHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
+import type { ComponentProps } from "react";
 import { toast } from "sonner";
-import { ProjectCover } from "./ProjectCover";
 import { ProjectForm } from "./ProjectForm";
 
 interface ProjectActionsProps {
-  project: {
-    shortCode: string;
+  publicUrl: string;
+  project: NonNullable<ComponentProps<typeof ProjectForm>["initialData"]> & {
     isTemplate: boolean;
-    brandingImage?: string | null;
-    coverPositionX: number;
-    coverPositionY: number;
-    id: string;
-    name: string;
-    description: string | null;
-    date: Date | null;
-    location: string | null;
-    address: string | null;
-    isPublic: boolean;
-    showMoodboardPublicly: boolean;
-    showParticipantsPublicly: boolean;
-    showContractsPublicly: boolean;
-    showSelectionPublicly: boolean;
-    showSelectionFolders: boolean;
-    allowSelectionDownload?: boolean;
-    showCallsheetPublicly: boolean;
-    showResultsPublicly: boolean;
-    showAppointmentsPublicly: boolean;
-    allowApplications: boolean;
-    allowAppointments: boolean;
-    allowGuestSelection: boolean;
-    galleryLayout: string;
   };
 }
 
-export function ProjectActions({ project }: ProjectActionsProps) {
+export function ProjectActions({ project, publicUrl }: ProjectActionsProps) {
   const router = useRouter();
 
   const { t } = useI18n();
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex shrink-0 items-center gap-2">
       <ProjectForm initialData={project} onSuccess={() => router.refresh()} />
-      <ProjectCover
-        projectId={project.id}
-        image={project.brandingImage}
-        positionX={project.coverPositionX}
-        positionY={project.coverPositionY}
-        editable
-        actionOnly
-      />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             variant="outline"
             size="icon"
+            className="h-9 w-9 border-slate-200 bg-white [@media(pointer:coarse)]:size-11"
             aria-label={t("design.projectMenu")}
           >
             <MoreHorizontal className="h-4 w-4" />
@@ -81,7 +51,7 @@ export function ProjectActions({ project }: ProjectActionsProps) {
             onSelect={async () => {
               try {
                 await navigator.clipboard.writeText(
-                  `${window.location.origin}/p/${project.shortCode}`,
+                  new URL(publicUrl, window.location.origin).href,
                 );
                 toast.success(t("selection.copied"));
               } catch {
@@ -94,7 +64,7 @@ export function ProjectActions({ project }: ProjectActionsProps) {
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <a
-              href={`/p/${project.shortCode}`}
+              href={publicUrl}
               target="_blank"
               rel="noreferrer"
             >

@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation"
 export default function Footer() {
   const { t } = useI18n()
   const pathname = usePathname()
-  if (pathname === "/login" || pathname === "/signup" || pathname.startsWith("/dashboard") || pathname.startsWith("/project/") || pathname.startsWith("/p/") || pathname.startsWith("/admin")) return null
+  if (pathname === "/login" || pathname === "/signup" || pathname.startsWith("/dashboard") || pathname.startsWith("/project/") || pathname.startsWith("/p/") || pathname.startsWith("/u/") || pathname.startsWith("/admin")) return null
   
   return (
     <footer className="w-full py-6 mt-auto border-t border-gray-200 bg-white">

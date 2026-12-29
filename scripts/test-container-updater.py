@@ -33,6 +33,7 @@ def main(app_image, updater_image):
         def sql(query):
             return run('docker', 'exec', name + '-db', 'psql', '-U', 'postgres', '-d', 'shootit_container_test', '-Atc', query)
         def remove_new_schema():
+            sql('ALTER TABLE "User" DROP COLUMN "publicProfileEnabled";')
             indexes = [f'{model}_{field}_idx' for model in
                        ['SelectionImage', 'ResultFile', 'MoodboardImage', 'ParticipantImage', 'ApplicationImage']
                        for field in ['path', 'thumbnail']]
@@ -42,7 +43,7 @@ def main(app_image, updater_image):
             sql('DROP TABLE "VersionApproval", "ResultVersion", "DeliveryLink", "PlanItem", "ProofNote", "ProofPick", "ProofList"; ALTER TABLE "SelectionImage" DROP COLUMN "editStatus"; ALTER TABLE "Project" DROP COLUMN "selectionTarget", DROP COLUMN "selectionDue", DROP COLUMN "isTemplate"; '
                 'ALTER TABLE "SelectionImage" DROP COLUMN "capturedAt"; '
                 'DROP TABLE IF EXISTS "PocketIdSettings"; DROP TABLE IF EXISTS "FileCleanupJob"; '
-                'ALTER TABLE "Project" DROP COLUMN IF EXISTS "coverHidden", DROP COLUMN IF EXISTS "coverPositionX", DROP COLUMN IF EXISTS "coverPositionY"; ' +
+                'ALTER TABLE "Project" DROP COLUMN IF EXISTS "coverHidden", DROP COLUMN IF EXISTS "coverPositionX", DROP COLUMN IF EXISTS "coverPositionY", DROP COLUMN IF EXISTS "coverSize"; ' +
                 ' '.join(f'DROP INDEX IF EXISTS "{index}";' for index in indexes))
         def update(mode='run', target=None, success=True):
             target = target or app_image

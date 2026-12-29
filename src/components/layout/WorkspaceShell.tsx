@@ -24,7 +24,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import packageInfo from "../../../package.json";
 import { BrandMark } from "./BrandMark";
@@ -44,6 +44,7 @@ export function WorkspaceShell({
   isModel?: boolean;
 }) {
   const pathname = usePathname();
+  const search = useSearchParams();
   const [recentProjects, setRecentProjects] = useState<RecentProject[]>([]);
   useEffect(() => {
     let cancelled = false;
@@ -148,6 +149,9 @@ export function WorkspaceShell({
 
   const currentPage =
     projectLinks.find((link) => active(link.href, link.exact))?.label ||
+    (project && pathname === `/project/${project.id}/plan` && t("plan.title")) ||
+    (project && pathname === `/project/${project.id}/production` &&
+      t(search.get("tab") === "delivery" ? "studio.delivery" : "studio.set")) ||
     (pathname === "/dashboard/profile"
       ? t(isModel ? "modelProfile.title" : "nav.settings")
       : pathname === "/admin"
