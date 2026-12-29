@@ -40,6 +40,7 @@ const { ProjectWorkflow } = load('src/components/projects/ProjectWorkflow', {
   'next/navigation': { useSearchParams: () => view },
 });
 const { ProjectDetails } = load('src/components/projects/ProjectDetails');
+const { GalleryActivityCard } = load('src/components/projects/GalleryActivityCard');
 const { Production } = load('src/components/projects/Production', {
   'next/navigation': { useSearchParams: () => view, useRouter: () => ({}) },
   '@/components/moodboard/ImageUpload': () => null,
@@ -138,12 +139,19 @@ for (const locale of ['de', 'en']) {
   assert.ok(render(Production, production).includes(dictionary.studio.noShots));
   view.delete('tab');
   for (const isPublic of [true, false]) {
-    const details = render(ProjectDetails, { owner: 'Example owner', date: '12.02.2027',
-      location: 'Studio', address: 'Example address', isPublic, publicUrl: '/p/test' });
+    const props = { owner: 'Example owner', date: '12.02.2027',
+      location: 'Studio', address: 'Example address', isPublic, publicUrl: '/p/test' };
+    const details = render(ProjectDetails, props);
     assert.ok(details.includes(isPublic ? dictionary.projectForm.public : dictionary.projectForm.private));
     assert.ok(details.includes(dictionary.overview.share));
     assert.equal(details.split('Example owner').length, 2);
     assert.ok(details.includes('Example address'));
+    assert.ok(!details.includes(dictionary.galleryActivity.title));
+    const withActivity = render(ProjectDetails, {
+      ...props, activity: React.createElement(GalleryActivityCard, { projectId: 'test' }),
+    });
+    assert.ok(withActivity.indexOf(dictionary.galleryActivity.title) > withActivity.indexOf(dictionary.overview.share));
+    assert.match(withActivity, /aria-labelledby="gallery-activity-heading"/);
   }
   const planner = load('src/components/projects/ShootingPlan').ShootingPlan;
   const plan = { id:'p',items:[{id:'t',kind:'task',due:'2000-01-01',done:false,title:'Bring camera'}],images:[{id:'i',filename:'test.png',editStatus:'editing'}],files:[{id:'f',filename:'result.png',isVideo:false,expires:null}] };
