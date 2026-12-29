@@ -59,6 +59,7 @@ model ModelListEntry {
 }
 
 model User {
+  publicProfileEnabled Boolean               @default(false)
   listedAsModel        Boolean               @default(false)
   profileType          ProfileType           @default(STUDIO)
   modelData            Json?
@@ -187,6 +188,7 @@ model Project {
   coverHidden              Boolean @default(false)
   coverPositionX           Int @default(50)
   coverPositionY           Int @default(50)
+  coverSize                String @default("standard")
   brandingColor            String?
   brandingImage            String?
   isArchived               Boolean                @default(false)

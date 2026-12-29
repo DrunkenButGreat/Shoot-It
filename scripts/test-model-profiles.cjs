@@ -128,7 +128,41 @@ module.exports = async ({ db, load, owner, outsider, params, request, signIn }) 
   assert.equal((await findModel(outsider.id)).modelData,null)
   assert.equal((await clear(direct.id)).status,204)
 
+  const { getPublicProfile } = load('src/lib/user-profile')
+  const { applicationPath } = load('src/lib/casting')
   const launch = load('src/app/api/projects/[id]/casting/route')
+  const publish = publicProfileEnabled => profile.PUT(request({ name: model.name, publicProfileEnabled }))
+  const page = () => getPublicProfile(model.id)
+  signIn(null)
+  assert.equal((await publish(true)).status, 401)
+  signIn(model)
+  assert.equal((await (await profile.GET()).json()).publicProfileEnabled, false)
+  assert.equal((await publish('true')).status, 400)
+  assert.equal(await page(), null)
+  assert.equal((await publish(true)).status, 200)
+  assert.equal((await (await profile.GET()).json()).listedAsModel, false)
+  assert.deepEqual(await page(), { name: model.name, brandingImage: null, ownedProjects: [] })
+  const open = { ownerId: model.id, name: 'Open', isPublic: true, allowApplications: true }
+  await db.project.createMany({ data: [
+    { ...open, shortCode: 'general' },
+    { ...open, shortCode: 'private', isPublic: false },
+    { ...open, shortCode: 'archive', isArchived: true },
+    { ...open, shortCode: 'template', isTemplate: true },
+    { ...open, shortCode: 'other', ownerId: outsider.id },
+  ] })
+  const call = await db.project.create({include: { casting: true }, data: {
+    ...open, shortCode: 'casting-only', allowApplications: false, date: new Date('2099-01-01'),
+    casting: { create: { wasPublic: true, text: 'Brief', budgetCents: 0 } },
+  }})
+  const listings = async () => (await page()).ownedProjects.map(p => applicationPath(p.shortCode, p.casting?.code))
+  assert.deepEqual(await listings(), [`/p/casting-only?casting=${call.casting.code}#casting`, '/p/general#casting'])
+  assert.equal((await launch.DELETE(request({}), params(call.id))).status, 204)
+  assert.deepEqual(await listings(), ['/p/general#casting'])
+  assert.equal((await publish(false)).status, 200)
+  assert.equal(await page(), null)
+  await db.project.deleteMany({ where: { shortCode: { in: ['general', 'private', 'archive', 'template', 'other', 'casting-only'] } } })
+  console.log('PASS: public profile opt-in, project eligibility, application links, casting end and opt-out.')
+
   for (const wasPublic of [false,true]) {
     const test = await db.project.create({data:{ownerId:owner.id,name:'Open call',shortCode:'call'+wasPublic,isPublic:wasPublic}})
     const start = (publishProject, text='Shooting', budgetCents=35050) => launch.PUT(request({text, publishProject, budgetCents}), params(test.id))

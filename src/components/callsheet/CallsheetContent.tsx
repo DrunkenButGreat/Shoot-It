@@ -1,6 +1,6 @@
 "use client";
 
-import { useI18n } from "@/components/I18nProvider";
+import { useI18n, useTimeZone } from "@/components/I18nProvider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -65,6 +65,7 @@ export function CallsheetContent({
   const [isScheduleFormOpen, setIsScheduleFormOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const { t, locale } = useI18n();
+  const timeZone = useTimeZone();
 
   const refreshCallsheet = async () => {
     const response = await fetch(`/api/projects/${projectId}/callsheet`);
@@ -135,6 +136,7 @@ export function CallsheetContent({
                   ? new Date(value).toLocaleTimeString(locale, {
                       hour: "2-digit",
                       minute: "2-digit",
+                      timeZone,
                     })
                   : "—"}
               </p>
@@ -195,7 +197,7 @@ export function CallsheetContent({
                     >
                       <div className="flex items-center gap-4">
                         <div className="text-sm font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100">
-                          {new Date(item.time).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
+                          {new Date(item.time).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", timeZone })}
                         </div>
                         <div className="font-medium text-slate-900 group-hover:text-blue-600 transition-colors">
                           {item.activity}

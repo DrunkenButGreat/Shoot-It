@@ -12,8 +12,8 @@ const authenticatedProxy = auth((req, _event: NextFetchEvent) => {
 
   const isPublicAsset = pathname.startsWith("/images/") || pathname === "/robots.txt"
 
-  // Public short URLs (e.g., /p/abc12345)
-  const isPublicShortUrl = pathname.startsWith("/p/")
+  // Public projects and opt-in profiles check visibility on the page.
+  const isPublicShortUrl = pathname.startsWith("/p/") || pathname.startsWith("/u/")
 
   // API routes are handled separately
   const isApiRoute = pathname.startsWith("/api/")

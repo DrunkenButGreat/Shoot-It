@@ -68,6 +68,8 @@ async function main() {
     session = { user: { id: outsider.id } };
     assert.deepEqual(await (await recent()).json(), []);
     assert.equal((await cover.GET(new NextRequest('http://localhost/?source=selection'), params(a.id))).status, 404);
+    const position = { action: 'position', x: 25, y: 80 };
+    assert.equal((await cover.PATCH(json({ ...position, size: 'large' }), params(a.id))).status, 404);
     assert.equal((await appearance.PATCH(json({ slot: 'loginImage' }))).status, 403);
     session = { user: { id: owner.id } };
     fs.mkdirSync(testDir, { recursive: true });
@@ -90,6 +92,14 @@ async function main() {
       assert.equal((await db.project.findUnique({ where: { id: a.id } })).brandingImage, saved);
       assert.ok(fs.existsSync(path.join(testDir, 'sample.png')));
     }
+
+    assert.equal(a.coverSize, 'standard');
+    assert.equal((await cover.PATCH(json({ ...position, size: 'large' }), params(a.id))).status, 200);
+    assert.equal((await cover.PATCH(json({ ...position, size: 'invalid' }), params(a.id))).status, 400);
+    assert.equal((await cover.PATCH(json({ ...position, x: 12 }), params(a.id))).status, 200);
+    assert.deepEqual(await db.project.findUniqueOrThrow({ where: { id: a.id },
+      select: { coverPositionX: true, coverPositionY: true, coverSize: true } }),
+      { coverPositionX: 12, coverPositionY: 80, coverSize: 'large' });
 
     const portrait = load('src/app/api/projects/[id]/participants/[participantId]/image/route').POST;
     const person = await db.participant.create({ data: { projectId: a.id, name: 'Portrait test', userId: outsider.id } });

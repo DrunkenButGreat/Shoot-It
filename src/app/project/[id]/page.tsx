@@ -1,28 +1,18 @@
-import { CastingLaunch } from "@/components/applications/CastingLaunch";
-import { castingUrl } from "@/lib/casting";
-import { getParticipantPortrait } from "@/lib/participant-portrait";
-import { auth } from "@/auth";
 import { GalleryActivityCard } from "@/components/projects/GalleryActivityCard";
+import { auth } from "@/auth";
+import { CastingLaunch } from "@/components/applications/CastingLaunch";
 import { ProjectActions } from "@/components/projects/ProjectActions";
 import { ProjectCover } from "@/components/projects/ProjectCover";
-import { PublicLinkCard } from "@/components/projects/PublicLinkCard";
+import { ProjectDetails } from "@/components/projects/ProjectDetails";
+import { ProjectWorkflow } from "@/components/projects/ProjectWorkflow";
+import styles from "@/components/projects/ProjectOverview.module.css";
+import { castingUrl } from "@/lib/casting";
 import { getDictionary, getLocale } from "@/lib/i18n";
+import { imagePreviewSource } from "@/lib/image-preview";
 import { canAccessProject, canEditProject } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
-import type { LucideIcon } from "lucide-react";
-import {
-  Calendar,
-  CalendarDays,
-  ClipboardList,
-  FileSignature,
-  FolderKanban,
-  Images,
-  MapPin,
-  UserRoundSearch,
-  Users,
-} from "lucide-react";
+import { getPublicUrl } from "@/lib/public-url";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 export default async function ProjectPage({
@@ -34,267 +24,136 @@ export default async function ProjectPage({
   if (!session?.user?.id) redirect("/login");
   const { id } = await params;
   if (!(await canAccessProject(session.user.id, id))) redirect("/dashboard");
-  const cookieStore = await cookies();
-  const locale = getLocale(cookieStore);
-  const [dict, project] = await Promise.all([
+  const locale = getLocale(await cookies());
+  const [dict, origin, data] = await Promise.all([
     getDictionary(locale),
+    getPublicUrl(),
     prisma.project.findUnique({
       where: { id },
       include: {
         owner: { select: { name: true, email: true } },
         casting: { select: { code: true, text: true, budgetCents: true } },
+        callsheet: { select: { callTime: true } },
         _count: {
           select: {
-            moodboardLinks: true,
             participants: true,
             contracts: true,
             selectionImages: true,
-            resultFolders: true,
             resultImages: true,
+            planItems: { where: { kind: "shot", done: true } },
             applications: { where: { status: "PENDING" } },
             appointmentSlots: true,
           },
         },
-        participants: {
-          take: 5,
-          select: {
-            id: true,
-            name: true,
-            user: { select: { image: true } },
-            images: { take: 1, orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
-          },
+        selectionImages: {
+          take: 3,
+          orderBy: [{ importedAt: "desc" }, { id: "asc" }],
+          select: { path: true, thumbnail: true },
         },
-        selectionImages: { take: 3, select: { path: true, thumbnail: true } },
-        resultImages: { take: 3, select: { path: true, thumbnail: true } },
         moodboardLinks: {
           take: 1,
+          where: { group: { images: { some: { isVideo: false } } } },
           orderBy: { order: "asc" },
-          include: {
+          select: {
             group: {
-              include: { images: { take: 3, orderBy: { order: "asc" } } },
+              select: {
+                images: {
+                  take: 1,
+                  where: { isVideo: false },
+                  orderBy: { order: "asc" },
+                  select: { path: true, thumbnail: true },
+                },
+              },
             },
           },
         },
       },
     }),
   ]);
-  if (!project) redirect("/dashboard");
-  const projectDate = project.date ? new Date(project.date) : null;
+  if (!data) redirect("/dashboard");
+  const {
+    owner,
+    casting,
+    callsheet,
+    _count,
+    selectionImages,
+    moodboardLinks,
+    ...project
+  } = data;
   const isOwner = project.ownerId === session.user.id;
   const canViewActivity = isOwner || await canEditProject(session.user.id, id);
-  const hero = project.coverHidden ? null :
-    project.brandingImage ||
-    project.moodboardLinks[0]?.group.images[0]?.thumbnail ||
-    project.moodboardLinks[0]?.group.images[0]?.path;
-  const modules: Array<[string, string, string, LucideIcon]> = [
-    [dict.studio.production, dict.studio.productionHint, `/project/${id}/production`, Images],
-    [dict.plan.title, dict.plan.subtitle, `/project/${id}/plan`, ClipboardList],
-    [
-      dict.project.moodboard,
-      dict.project.groups.replace(
-        "{count}",
-        String(project._count.moodboardLinks),
-      ),
-      `/project/${id}/moodboard`,
-      Images,
-    ],
-    [
-      dict.project.participants,
-      dict.project.people.replace(
-        "{count}",
-        String(project._count.participants),
-      ),
-      `/project/${id}/participants`,
-      Users,
-    ],
-    [
-      dict.project.selection,
-      dict.project.imagesCount.replace(
-        "{count}",
-        String(project._count.selectionImages),
-      ),
-      `/project/${id}/selection`,
-      UserRoundSearch,
-    ],
-    [
-      dict.project.contracts,
-      dict.project.contractsCount.replace(
-        "{count}",
-        String(project._count.contracts),
-      ),
-      `/project/${id}/contracts`,
-      FileSignature,
-    ],
-    [
-      dict.project.callsheet,
-      dict.callsheet.subtitle,
-      `/project/${id}/callsheet`,
-      ClipboardList,
-    ],
-    [
-      dict.project.results,
-      dict.project.imagesCount.replace(
-        "{count}",
-        String(project._count.resultImages),
-      ),
-      `/project/${id}/results`,
-      FolderKanban,
-    ],
-  ];
-  if (project.allowAppointments)
-    modules.push([
-      dict.project.appointments,
-      `${project._count.appointmentSlots} ${dict.project.appointmentSuggestions}`,
-      `/project/${id}/appointments`,
-      CalendarDays,
-    ]);
-  if (isOwner)
-    modules.push([
-      dict.applications.manageApplications,
-      `${project._count.applications} ${dict.applications.pending}`,
-      `/project/${id}/applications`,
-      Users,
-    ]);
+  const inactive = project.isArchived || project.isTemplate;
+  const fallback = moodboardLinks[0]?.group.images[0];
+  const hero = project.coverHidden
+    ? null
+    : project.brandingImage || (fallback && imagePreviewSource(fallback));
+  const start = callsheet?.callTime ?? project.date;
+  const publicUrl = `${origin}/p/${project.shortCode}`;
 
   return (
-    <main className="mx-auto max-w-[1500px]">
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="studio-page-title">{project.name}</h1>
-          {project.description && (
-            <p className="studio-page-subtitle">{project.description}</p>
-          )}
-          <div className="mt-3 flex flex-wrap gap-5 text-sm text-slate-500">
-            {projectDate && (
-              <span className="flex items-center gap-2">
-                <Calendar className="h-4 w-4" />
-                {projectDate.toLocaleDateString(locale)}
-              </span>
-            )}
-            {project.location && (
-              <span className="flex items-center gap-2">
-                <MapPin className="h-4 w-4" />
-                {project.location}
-              </span>
-            )}
-          </div>
-        </div>
-        {isOwner && <div className="flex flex-col items-start gap-3 sm:items-end">
-          <ProjectActions project={{ ...project, brandingImage: hero ?? null }} />
-          {(project.casting || (!project.isArchived && !project.isTemplate)) && (
+    <main className={styles.overview}>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className={styles.title}>{project.name}</h1>
+        {isOwner && <ProjectActions project={project} publicUrl={publicUrl} />}
+      </div>
+      {project.description && (
+        <p className="studio-page-subtitle [overflow-wrap:anywhere]">
+          {project.description}
+        </p>
+      )}
+
+      <div className={styles.top}>
+        <ProjectCover
+          projectId={id}
+          image={hero}
+          editable={isOwner}
+          positionX={project.coverPositionX}
+          positionY={project.coverPositionY}
+          coverSize={project.coverSize}
+        />
+        <ProjectDetails
+          date={project.date?.toLocaleDateString(locale, { timeZone: "UTC" }) || dict.common.tbd}
+          location={project.location || dict.common.tbd}
+          address={project.address}
+          owner={owner.name || owner.email}
+          isPublic={project.isPublic}
+          publicUrl={publicUrl}
+          activity={canViewActivity && <GalleryActivityCard key={id} projectId={id} />}
+        />
+      </div>
+
+      <ProjectWorkflow
+        projectId={id}
+        shootStarted={
+          _count.planItems > 0 || (start !== null && start <= new Date())
+        }
+        selectionCount={_count.selectionImages}
+        previews={selectionImages.map(imagePreviewSource)}
+        resultCount={_count.resultImages}
+        appointmentCount={
+          project.allowAppointments ? _count.appointmentSlots : undefined
+        }
+        participantCount={_count.participants}
+        contractCount={_count.contracts}
+        pendingApplications={isOwner ? _count.applications : undefined}
+        casting={
+          isOwner &&
+          (casting || !inactive) && (
             <CastingLaunch
               projectId={id}
               isPublic={project.isPublic}
-              inactive={project.isArchived || project.isTemplate}
-              initialText={project.casting?.text ?? null}
-              initialBudgetCents={project.casting?.budgetCents ?? null}
-              initialUrl={project.casting ? await castingUrl(project.shortCode,project.casting.code) : null}
+              inactive={inactive}
+              initialText={casting?.text ?? null}
+              initialBudgetCents={casting?.budgetCents ?? null}
+              initialUrl={
+                casting
+                  ? await castingUrl(project.shortCode, casting.code)
+                  : null
+              }
             />
-          )}
-        </div>}
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_330px]">
-        <div className="min-w-0 space-y-4">
-          <ProjectCover projectId={id} image={hero} editable={isOwner} positionX={project.coverPositionX} positionY={project.coverPositionY} />
-          <section aria-label={dict.project.projectModules}>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {modules.map(([title, subtitle, href, Icon]) => (
-                <Link
-                  href={href}
-                  key={href}
-                  className="studio-panel group flex min-h-32 flex-col p-4 transition-colors hover:border-slate-300"
-                >
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className="rounded-lg bg-slate-100 p-2 text-slate-600">
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <span className="text-blue-600">→</span>
-                  </div>
-                  <h3 className="font-semibold text-slate-950">{title}</h3>
-                  {(() => {
-                    const previews = href.endsWith("/moodboard")
-                      ? project.moodboardLinks.flatMap((link) =>
-                          link.group.images.map(
-                            (img) => img.thumbnail || img.path,
-                          ),
-                        )
-                      : href.endsWith("/selection")
-                        ? project.selectionImages.map(
-                            (img) => img.thumbnail || img.path,
-                          )
-                        : href.endsWith("/results")
-                          ? project.resultImages.map(
-                              (img) => img.thumbnail || img.path,
-                            )
-                          : href.endsWith("/participants")
-                            ? project.participants
-                                .map(
-                                  (person) =>
-                                    getParticipantPortrait(person),
-                                )
-                                .filter((src): src is string => !!src)
-                            : [];
-                    return (
-                      previews.length > 0 && (
-                        <div className="my-3 flex h-20 gap-1 overflow-hidden rounded-md">
-                          {previews.map((src, i) => (
-                            <img
-                              key={i}
-                              src={src}
-                              alt=""
-                              className="min-w-0 flex-1 object-cover"
-                            />
-                          ))}
-                        </div>
-                      )
-                    );
-                  })()}
-                  <p className="mt-1 text-xs text-slate-500">{subtitle}</p>
-                </Link>
-              ))}
-            </div>
-          </section>
-        </div>
-        <aside className="min-w-0 space-y-5">
-          <section className="studio-panel p-5">
-            <h2 className="mb-4 text-lg font-bold text-slate-950">
-              {dict.project.shootingDetails}
-            </h2>
-            <dl className="space-y-4 text-sm">
-              <div>
-                <dt className="text-xs text-slate-500">
-                  {dict.projectForm.date}
-                </dt>
-                <dd className="mt-1 font-medium">
-                  {projectDate
-                    ? projectDate.toLocaleDateString(locale)
-                    : dict.common.tbd}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-slate-500">
-                  {dict.projectForm.location}
-                </dt>
-                <dd className="mt-1 font-medium">
-                  {project.location || dict.common.tbd}
-                </dd>
-                {project.address && (
-                  <dd className="text-xs text-slate-500">{project.address}</dd>
-                )}
-              </div>
-              <div>
-                <dt className="text-xs text-slate-500">{dict.common.owner}</dt>
-                <dd className="mt-1 font-medium">
-                  {project.owner.name || project.owner.email}
-                </dd>
-              </div>
-            </dl>
-          </section>
-          <PublicLinkCard project={{ shortCode: project.shortCode, isPublic: project.isPublic, owner: project.owner }} />
-          {canViewActivity && <GalleryActivityCard key={id} projectId={id} />}
-        </aside>
-      </div>
+          )
+        }
+      />
     </main>
   );
 }

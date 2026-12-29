@@ -83,7 +83,7 @@ async function handlers() {
     assert.equal((await route.POST(req({ action: 'rate', stars: 5, imageId: 'image' }), ctx())).status, 403)
   }
   route = load('src/proxy.ts', { '@/auth': { auth: async fn => fn } })
-  for (const pathname of ['/', '/login', '/signup', '/p/share', '/api/auth/callback/google', '/images/design/coastal-editorial.webp', '/robots.txt']) {
+  for (const pathname of ['/', '/login', '/signup', '/p/share', '/u/owner', '/api/auth/callback/google', '/images/design/coastal-editorial.webp', '/robots.txt']) {
     assert.equal((await route.proxy({ nextUrl: new URL(`http://localhost${pathname}`), url: `http://localhost${pathname}`, auth: null })).headers.get('x-middleware-next'), '1')
   }
   for (const pathname of ['/project/private', '/images-private/secret', '/robots.txt-private', '/images/../project/private']) {

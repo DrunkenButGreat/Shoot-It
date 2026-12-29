@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useSyncExternalStore } from 'react';
 import { Locale } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 
@@ -63,4 +63,12 @@ export function useI18n() {
     throw new Error('useI18n must be used within an I18nProvider');
   }
   return context;
+}
+
+const subscribe = () => () => {};
+const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+// Use the same zone on the server and during hydration before switching to local time.
+export function useTimeZone() {
+  return useSyncExternalStore(subscribe, deviceZone, () => 'UTC');
 }

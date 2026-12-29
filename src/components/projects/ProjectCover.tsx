@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/components/I18nProvider";
+import { imagePreviewSource } from "@/lib/image-preview";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,19 +14,20 @@ import {
 import { ImagePlus, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import styles from "./ProjectOverview.module.css";
 
 export function ProjectCover({
   projectId,
   image,
   editable = false,
-  actionOnly = false,
+  coverSize,
   positionX = 50,
   positionY = 50,
 }: {
   projectId: string;
   image?: string | null;
   editable?: boolean;
-  actionOnly?: boolean;
+  coverSize: string;
   positionX?: number;
   positionY?: number;
 }) {
@@ -33,9 +35,20 @@ export function ProjectCover({
   const router = useRouter();
   const [x, setX] = useState(positionX);
   const [y, setY] = useState(positionY);
+  const [size, setSize] = useState(coverSize);
+  const cover = useRef<HTMLDivElement>(null);
+  const [ratio, setRatio] = useState(3);
   const drag = useRef<{ startX: number; startY: number; x: number; y: number; overflowX: number; overflowY: number } | null>(null);
   const [open, setOpen] = useState(false);
-  useEffect(() => { setX(positionX); setY(positionY); }, [positionX, positionY, open]);
+  useEffect(() => {
+    if (!open || !cover.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width && height) setRatio(width / height);
+    });
+    observer.observe(cover.current);
+    return () => observer.disconnect();
+  }, [open]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [source, setSource] = useState<'upload' | 'moodboard' | 'selection' | 'results'>('upload');
@@ -43,10 +56,14 @@ export function ProjectCover({
   const [images, setImages] = useState<Array<{ id: string; filename: string; path: string; thumbnail: string | null }>>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
+  function showSource(next: typeof source, nextPage = 0) {
+    if (source === next && page === nextPage) return;
+    setSource(next); setPage(nextPage);
+    setLoading(next !== 'upload'); setHasMore(false); setImages([]); setError('');
+  }
   useEffect(() => {
     if (!open || source === 'upload') return;
     const controller = new AbortController();
-    setLoading(true); setImages([]); setError('');
     void fetch(`/api/projects/${projectId}/branding?source=${source}&page=${page}`, { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error();
@@ -61,7 +78,7 @@ export function ProjectCover({
     setBusy(true); setError('');
     try {
       const response = await fetch(`/api/projects/${projectId}/branding`, remove ? { method: 'DELETE' } : {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'position', x, y }),
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'position', x, y, size }),
       });
       if (!response.ok) throw new Error();
       setOpen(false); router.refresh();
@@ -102,22 +119,29 @@ export function ProjectCover({
     }
   };
   const action = editable && (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={next => {
+      if (next) {
+        showSource('upload');
+        setX(positionX); setY(positionY); setSize(coverSize); setError("");
+      }
+      setOpen(next);
+    }}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2 bg-white">
-          <ImagePlus className="h-4 w-4" />
-          {t("design.changeCover")}
+        <Button variant="outline" size="sm" className={styles.coverButton}
+          aria-label={t(image ? "coverControls.adjust" : "design.changeCover")}>
+          <ImagePlus aria-hidden="true" />
+          <span>{t(image ? "coverControls.adjust" : "design.changeCover")}</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl bg-white p-4 sm:max-w-2xl sm:p-6">
         <DialogHeader>
-          <DialogTitle>{t("design.changeCover")}</DialogTitle>
+          <DialogTitle>{t(image ? "coverControls.adjust" : "design.changeCover")}</DialogTitle>
           <DialogDescription>{t("design.coverHelp")}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap gap-2">
           {(['upload', 'moodboard', 'selection', 'results'] as const).map(item => (
             <Button key={item} size="sm" variant={source === item ? 'secondary' : 'ghost'} disabled={busy}
-              aria-pressed={source === item} onClick={() => { setSource(item); setPage(0); }}>
+              aria-pressed={source === item} onClick={() => showSource(item)}>
               {t(item === 'upload' ? 'appearance.upload' : `project.${item}`)}
             </Button>
           ))}
@@ -126,8 +150,8 @@ export function ProjectCover({
           <h3 className="text-sm font-semibold">{t('coverControls.position')}</h3>
           <p className="text-sm text-slate-500">{t('coverControls.help')}</p>
           <img src={image} alt={t('design.projectCover')} draggable={false}
-            className="aspect-[16/7] w-full touch-none cursor-move select-none rounded-lg object-cover"
-            style={{ objectPosition: `${x}% ${y}%` }}
+            className="w-full touch-none cursor-move select-none rounded-lg object-cover"
+            style={{ aspectRatio: ratio, objectPosition: `${x}% ${y}%` }}
             onPointerDown={e => {
               if (busy) return;
               const el = e.currentTarget, rect = el.getBoundingClientRect();
@@ -149,6 +173,15 @@ export function ProjectCover({
             <label className="text-sm">{t('coverControls.vertical')}
               <input className="block w-full" type="range" min="0" max="100" value={y} disabled={busy} onChange={e => setY(Number(e.target.value))} />
             </label>
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("coverControls.height")}>
+            {["narrow", "standard", "large"].map(value => (
+              <Button key={value} variant={value === size ? "default" : "outline"}
+                className="flex-1 px-2" disabled={busy} aria-pressed={value === size}
+                onClick={() => setSize(value)}>
+                {t("coverControls." + value)}
+              </Button>
+            ))}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy} onClick={() => void updateCover()}>{t('coverControls.save')}</Button>
@@ -172,14 +205,14 @@ export function ProjectCover({
           {loading ? <p role="status">{t('common.loading')}</p> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {images.map(item => <button key={item.id} disabled={busy} onClick={() => void choose(item.id)}
               aria-label={`${t('appearance.useCover')}: ${item.filename}`} className="overflow-hidden rounded-lg border text-left hover:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50">
-              <img src={item.thumbnail || item.path} alt="" className="aspect-video w-full object-cover" loading="lazy" />
+              <img src={imagePreviewSource(item)} alt="" className="aspect-video w-full object-cover" loading="lazy" />
               <span className="block truncate p-2 text-xs">{item.filename}</span>
             </button>)}
           </div>}
-          {!loading && images.length === 0 && <p>{t('common.noImages')}</p>}
+          {!loading && !error && images.length === 0 && <p>{t('common.noImages')}</p>}
           <div className="flex justify-between gap-2">
-            <Button variant="outline" disabled={busy || loading || page === 0} onClick={() => setPage(page - 1)}>{t('appearance.previous')}</Button>
-            <Button variant="outline" disabled={busy || loading || !hasMore} onClick={() => setPage(page + 1)}>{t('appearance.next')}</Button>
+            <Button variant="outline" disabled={busy || loading || page === 0} onClick={() => showSource(source, page - 1)}>{t('appearance.previous')}</Button>
+            <Button variant="outline" disabled={busy || loading || !hasMore} onClick={() => showSource(source, page + 1)}>{t('appearance.next')}</Button>
           </div>
         </>}
         {busy && <Loader2 className="h-5 w-5 animate-spin" />}
@@ -191,9 +224,8 @@ export function ProjectCover({
       </DialogContent>
     </Dialog>
   );
-  if (actionOnly) return action;
   return (
-    <div className="relative aspect-[16/7] overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+    <div ref={cover} className={styles.cover} data-size={open ? size : coverSize}>
       {image ? (
         <img
           src={image}
@@ -202,11 +234,11 @@ export function ProjectCover({
           style={{ objectPosition: `${positionX}% ${positionY}%` }}
         />
       ) : (
-        <div className="flex h-full items-center justify-center text-slate-400">
-          <ImagePlus className="h-12 w-12" />
+        <div className="absolute inset-0 flex items-center justify-center text-slate-400">
+          <ImagePlus className="h-12 w-12" aria-hidden="true" />
         </div>
       )}
-      {editable && <div className="absolute bottom-3 right-3">{action}</div>}
+      {action}
     </div>
   );
 }

@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useI18n } from "@/components/I18nProvider";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useI18n, useTimeZone } from "@/components/I18nProvider";
 import ImageUpload from "@/components/moodboard/ImageUpload";
 import { imagePreviewSource } from "@/lib/image-preview";
 import { suggestVersions } from "@/lib/result-matching";
@@ -55,6 +55,7 @@ function Versions({
 }) {
   const { t, locale } = useI18n(),
     tr = (k: string) => t("studio." + k);
+  const timeZone = useTimeZone();
   const [previous, setPrevious] = useState("source"),
     [selected, setSelected] = useState(""),
     [split, move] = useState(50);
@@ -129,7 +130,7 @@ function Versions({
         {version.approvals.map((a, i) => (
           <p key={i}>
             {tr("approved")}: {a.name || tr("person")} ·{" "}
-            {new Date(a.at).toLocaleString(locale)}
+            {new Date(a.at).toLocaleString(locale, { timeZone })}
           </p>
         ))}
       </div>
@@ -172,8 +173,9 @@ export function Production({
   const { t, locale } = useI18n(),
     tr = (k: string) => t("studio." + k),
     router = useRouter();
-  const [tab, setTab] = useState<"set" | "delivery">("set"),
-    [busy, wait] = useState(false),
+  const timeZone = useTimeZone();
+  const tab = useSearchParams().get("tab") === "delivery" ? "delivery" : "set";
+  const [busy, wait] = useState(false),
     [message, msg] = useState(""),
     [now, clock] = useState(initialTime),
     [onlyOpen, filter] = useState(true);
@@ -201,6 +203,7 @@ export function Production({
     new Date(v).toLocaleString(locale, {
       dateStyle: "short",
       timeStyle: "short",
+      timeZone,
     });
   async function send(body: unknown, endpoint = "production") {
     if (busy) return;
@@ -306,7 +309,9 @@ export function Production({
               (v === tab ? "bg-slate-900 text-white" : "")
             }
             onClick={() => {
-              setTab(v);
+              const url = new URL(window.location.href);
+              url.searchParams.set("tab", v);
+              window.history.replaceState(null, "", url);
               msg("");
             }}
           >

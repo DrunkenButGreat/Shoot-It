@@ -15,8 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { Columns, LayoutGrid } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Columns, LayoutGrid, Pencil } from "lucide-react";
+import { useState } from "react";
 
 interface ProjectFormData {
   name: string;
@@ -75,7 +75,7 @@ export function ProjectForm({ onSuccess, initialData }: ProjectFormProps) {
     "details" | "settings" | "visibility"
   >("details");
   const [isLoading, setIsLoading] = useState(false);
-  const [formData, setFormData] = useState<ProjectFormData>({
+  const initialValues = (): ProjectFormData => ({
     name: initialData?.name || "",
     description: initialData?.description || "",
     date: initialData?.date
@@ -99,34 +99,7 @@ export function ProjectForm({ onSuccess, initialData }: ProjectFormProps) {
     galleryLayout: initialData?.galleryLayout || "masonry",
   });
 
-  useEffect(() => {
-    if (initialData && open) {
-      setFormData({
-        name: initialData.name,
-        description: initialData.description || "",
-        date: initialData.date
-          ? new Date(initialData.date).toISOString().split("T")[0]
-          : "",
-        location: initialData.location || "",
-        address: initialData.address || "",
-        isPublic: !!initialData.isPublic,
-        showMoodboardPublicly: !!initialData.showMoodboardPublicly,
-        showParticipantsPublicly: !!initialData.showParticipantsPublicly,
-        showContractsPublicly: !!initialData.showContractsPublicly,
-        showSelectionPublicly: !!initialData.showSelectionPublicly,
-        showSelectionFolders: !!initialData.showSelectionFolders,
-        allowSelectionDownload: !!initialData.allowSelectionDownload,
-        showCallsheetPublicly: !!initialData.showCallsheetPublicly,
-        showResultsPublicly: !!initialData.showResultsPublicly,
-        showAppointmentsPublicly: !!initialData.showAppointmentsPublicly,
-        allowGuestSelection: !!initialData.allowGuestSelection,
-        allowApplications: !!initialData.allowApplications,
-        allowAppointments: !!initialData.allowAppointments,
-        galleryLayout: initialData.galleryLayout,
-      });
-    }
-  }, [initialData, open]);
-
+  const [formData, setFormData] = useState(initialValues);
   const isEditing = !!initialData;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -156,29 +129,7 @@ export function ProjectForm({ onSuccess, initialData }: ProjectFormProps) {
 
       if (response.ok) {
         setOpen(false);
-        if (!isEditing) {
-          setFormData({
-            name: "",
-            description: "",
-            date: "",
-            location: "",
-            address: "",
-            isPublic: false,
-            showMoodboardPublicly: false,
-            showParticipantsPublicly: false,
-            showContractsPublicly: false,
-            showSelectionPublicly: false,
-            showSelectionFolders: true,
-            allowSelectionDownload: false,
-            showCallsheetPublicly: false,
-            showResultsPublicly: false,
-            showAppointmentsPublicly: false,
-            allowGuestSelection: false,
-            allowApplications: false,
-            allowAppointments: false,
-            galleryLayout: "masonry",
-          });
-        }
+        if (!isEditing) setFormData(initialValues());
         onSuccess?.();
       } else {
         const error = await response.json();
@@ -197,13 +148,22 @@ export function ProjectForm({ onSuccess, initialData }: ProjectFormProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next && isEditing) setFormData(initialValues());
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
-        <Button variant="default">
-          {isEditing
-            ? t("projectForm.editProject")
-            : `+ ${t("projectForm.newProject")}`}
-        </Button>
+        {isEditing ? (
+          <Button variant="outline" size="sm" className="rounded-lg border-slate-200 bg-white px-2 text-[13px] min-[540px]:px-3 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11">
+            <Pencil aria-hidden="true" />
+            <span className="max-[539px]:sr-only">{t("projectForm.editProject")}</span>
+          </Button>
+        ) : (
+          <Button>+ {t("projectForm.newProject")}</Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[550px] w-full max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
         <form

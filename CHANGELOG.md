@@ -13,6 +13,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Record single-file downloads from public result card menus and the desktop selection viewer.
 
+## [1.32.0] - 2026-12-29
+
+### Added
+- Studio and model accounts can enable a shareable profile page in settings. It lists their public projects that accept applications or have an active casting call, with links to the application forms. The page is off by default.
+
+### Changed
+- The public project page highlights the active casting call, finished images or image selection. Guests see only shared content, with mobile previews, swipe navigation and expandable shooting details.
+- The project overview groups tools into Plan, Shoot, Select and Deliver. It highlights the current phase, opens on-set work and image approval directly, and keeps team and contract tools together.
+- Project owners can save a narrow, standard or large cover alongside the existing crop. Existing projects start at the standard height.
+
+### Fixed
+- Choosing a profile cover no longer submits unsaved settings. The save button stays clear of the cover preview on small screens.
+- Schedule times, appointment suggestions and approvals use the device time zone. Direct links to shared sections stay open when the page loads.
+- When guest applications are unavailable, visitors can sign in and return to the same casting call. Prebuilt containers read the guest application settings at startup.
+
 ## [1.31.0] - 2026-12-25
 
 ### Added
