@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/I18nProvider";
+import { galleryDownloadUrl } from "@/lib/gallery-download-url";
 import { imagePreviewSource } from "@/lib/image-preview";
 import {
   OriginalImageButton,
@@ -178,7 +179,7 @@ function Pane({
             <a
               download={photo.filename}
               className="underline"
-              href={photo.path}
+              href={publicGallery ? galleryDownloadUrl(photo.path) : photo.path}
             >
               {t("selection.download")}
             </a>

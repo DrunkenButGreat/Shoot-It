@@ -57,6 +57,7 @@ interface ImageCardProps {
   onSelect?: () => void;
   hideRatings?: boolean;
   onDownload?: () => void;
+  downloadUrl?: string;
   forceSelectable?: boolean;
   onDelete?: () => void;
   onPreview?: () => void;
@@ -75,6 +76,7 @@ export function ImageCard({
   onSelect,
   hideRatings,
   onDownload,
+  downloadUrl = image.path,
   forceSelectable,
   onDelete,
   onPreview,
@@ -153,7 +155,7 @@ export function ImageCard({
               </DropdownMenuItem>
             )}
             <DropdownMenuItem asChild>
-              <a href={image.path} download={image.filename}>
+              <a href={downloadUrl} download={image.filename}>
                 <Download className="mr-2 h-4 w-4" />
                 {t("selection.download")}
               </a>

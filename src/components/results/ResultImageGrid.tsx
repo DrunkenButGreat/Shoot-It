@@ -113,6 +113,7 @@ export function ResultImageGrid({
             <ImageCard
               key={image.id}
               image={{ ...image, ratings: null }}
+              downloadUrl={publicGallery ? galleryDownloadUrl(image.path) : undefined}
               projectId={projectId}
               onImageClick={() => setIndex(i)}
               onPreview={() => setIndex(i)}
@@ -145,6 +146,7 @@ export function ResultImageGrid({
               >
                 <ImageCard
                   image={{ ...image, ratings: null }}
+                  downloadUrl={publicGallery ? galleryDownloadUrl(image.path) : undefined}
                   projectId={projectId}
                   onImageClick={() => setIndex(i)}
                   onPreview={() => setIndex(i)}
@@ -169,6 +171,7 @@ export function ResultImageGrid({
           <div key={image.id} className="mb-3 break-inside-avoid">
             <ImageCard
               image={{ ...image, ratings: null }}
+              downloadUrl={publicGallery ? galleryDownloadUrl(image.path) : undefined}
               projectId={projectId}
               onImageClick={() => setIndex(i)}
               onPreview={() => setIndex(i)}

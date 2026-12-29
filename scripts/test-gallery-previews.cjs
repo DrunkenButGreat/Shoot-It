@@ -13,7 +13,17 @@ function load(file) {
  assert.ok(filename,file);if(filename.endsWith('.json'))return JSON.parse(fs.readFileSync(filename,'utf8'))
  if(cache.has(filename))return cache.get(filename).exports
  const mod=new Module(filename,module);mod.filename=filename;mod.paths=module.paths
- mod.require=id=>id==='next/navigation'?{useRouter:()=>({refresh(){}})}:id.startsWith('@/')?load('src/'+id.slice(2)):id.startsWith('.')?load(path.resolve(path.dirname(filename),id)):require(id)
+ const renderMenuChildren = ({ children }) => children
+ mod.require = id => {
+  if (id === 'next/navigation') return { useRouter: () => ({ refresh() {} }) }
+  // Expose dropdown items in static markup so the download links can be tested.
+  if (id === '@/components/ui/dropdown-menu') return {
+   DropdownMenu: renderMenuChildren, DropdownMenuContent: renderMenuChildren,
+   DropdownMenuItem: renderMenuChildren, DropdownMenuTrigger: renderMenuChildren,
+  }
+  if (id === 'yet-another-react-lightbox/styles.css') return {}
+  return id.startsWith('@/') ? load('src/'+id.slice(2)) : id.startsWith('.') ? load(path.resolve(path.dirname(filename),id)) : require(id)
+ }
  cache.set(filename,mod);mod._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,filename)
  return mod.exports
 }
@@ -28,6 +38,28 @@ async function main() {
  for(const layout of ['grid','masonry','justified']) {
   const html=renderToStaticMarkup(React.createElement(I18nProvider,{initialLocale:'de',initialDictionary:load('src/dictionaries/de.json')},React.createElement(ImageCard,{image,projectId:'test',onPreview(){},onDownload(){},masonry:layout==='masonry',justified:layout==='justified'})))
   assert.ok(html.includes(image.thumbnail));assert.ok(!html.includes('object-cover'));assert.ok(!html.includes('aspect-[4/3]'));assert.ok(!html.includes('group-hover:scale-105'))
+ }
+ const {ResultImageGrid} = load('src/components/results/ResultImageGrid')
+ const {SightingViewer} = load('src/components/selection/SightingViewer')
+ const result = { ...image, path: '/api/uploads/results/test/portrait.jpg', thumbnail: '/api/uploads/results/test/preview_portrait.jpg.webp' }
+ const render = (component, props) => renderToStaticMarkup(React.createElement(I18nProvider, {
+  initialLocale: 'de', initialDictionary: load('src/dictionaries/de.json'),
+ }, React.createElement(component, props)))
+ for (const publicGallery of [true, false]) {
+  const marker = publicGallery ? '?galleryDownload=1' : ''
+  for (const layout of ['grid', 'masonry', 'justified']) {
+   const markup = render(ResultImageGrid, {
+    images: [result], projectId: 'test', selectedIds: new Set(), onToggleSelect() {}, layout, publicGallery,
+   })
+   assert.ok(markup.includes(`href="${result.path}${marker}" download="${result.filename}"`), `Result download link in ${layout}`)
+   assert.ok(markup.includes(`src="${result.thumbnail}"`))
+   assert.ok(!markup.includes(`src="${result.thumbnail}?galleryDownload=1"`))
+  }
+  const viewer = render(SightingViewer, {
+   images: [image], active: image.id, setActive() {}, projectId: 'test', allowOriginal: true, publicGallery,
+  })
+  assert.ok(viewer.includes(`href="${image.path}${marker}"`), 'Desktop selection download link')
+  assert.ok(!viewer.includes(`src="${image.thumbnail}?galleryDownload=1"`))
  }
  const {generateThumbnail,generateResultPreview,getImageMetadata}=load('src/lib/image-processing')
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'gallery-preview-'))

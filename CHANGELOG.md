@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Project owners and editors can review anonymous gallery visits, comments, ratings, submitted selections, and download requests in the project overview. Download entries show which files were requested and distinguish partial and complete galleries.
 
+### Fixed
+- Record single-file downloads from public result card menus and the desktop selection viewer.
+
 ## [1.31.0] - 2026-12-25
 
 ### Added
