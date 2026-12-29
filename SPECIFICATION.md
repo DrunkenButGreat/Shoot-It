@@ -1,5 +1,9 @@
 # PhotoShoot Organizer - Technische Spezifikation v2.0
 
+> Historischer Projektstand. Die aktuelle [Dokumentation](README.md#dokumentation) und die [API-Referenz](swagger.yml) beschreiben die heute unterstützten Abläufe.
+>
+> Historical document. See the [current documentation](README.en.md#documentation) and [API reference](swagger.yml) for supported workflows.
+
 ## Projektübersicht
 
 **Projektname:** PhotoShoot Organizer  

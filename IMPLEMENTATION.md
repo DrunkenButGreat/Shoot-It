@@ -1,5 +1,9 @@
 # PhotoShoot Organizer - Implementation Progress
 
+> Historischer Projektstand. Die aktuelle [Dokumentation](README.md#dokumentation) und die [API-Referenz](swagger.yml) beschreiben die heute unterstützten Abläufe.
+>
+> Historical document. See the [current documentation](README.en.md#documentation) and [API reference](swagger.yml) for supported workflows.
+
 ## Overview
 
 This document tracks the implementation progress of the PhotoShoot Organizer application based on SPECIFICATION.md v2.0.

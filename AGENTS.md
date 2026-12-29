@@ -9,6 +9,10 @@
   - Maintain the `CHANGELOG.md` for every release version, documenting all notable changes (Added, Changed, Fixed, Removed).
   - The application version in the UI (Footer) is automatically pulled from `package.json`, so only update the version there.
 
+- **Documentation**
+  - Maintain new and updated documentation in German and English. Keep the two READMEs and corresponding guides in `docs/` and `docs/en/` in sync, with links between languages.
+  - Maintain one shared `swagger.yml` with bilingual summaries and descriptions when API routes change.
+
 - **DB Migration**
   - Always keep in mind to make it easy upgradeable and maintainable. So if sth changes there need to be a way to upgrade it without loosing data. So try to avoid any data loss or provide a upgrade script
 

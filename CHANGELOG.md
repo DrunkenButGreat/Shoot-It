@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.32.1] - 2026-12-29
+
+### Added / Neu
+- Die zweisprachige [OpenAPI-Referenz](swagger.yml) beschreibt 100 HTTP-Operationen auf 68 Pfaden. Die [API-Anleitung](docs/api.md) zeigt Anmeldung, Gastbewertungen und Downloads.
+- The bilingual [OpenAPI reference](swagger.yml) covers 100 HTTP operations across 68 paths. The [API guide](docs/en/api.md) explains authentication, guest ratings and downloads.
+
+### Changed / Geändert
+- Die [deutsche README](README.md) verlinkt vom Docker-Schnellstart direkt zu den Anleitungen für Konfiguration, Projekte, Entwicklung und Updates. Alle aktuellen Anleitungen bieten einen Sprachwechsel.
+- The [English README](README.en.md) links the Docker quick start to guides for configuration, projects, development and updates. All current guides include a language switch.
+
+### Fixed / Korrigiert
+- Die [Konfiguration](docs/konfiguration.md) unterscheidet den Datenbankzugang über Compose und Node.js. Die Beispiele verwenden die aktuellen Auth.js-Variablen und `/proof` für persönliche Bewertungen.
+- The [configuration guide](docs/en/configuration.md) distinguishes Compose and local Node.js database connections. Examples use the current Auth.js variables and `/proof` for personal ratings.
+
 ## [1.32.0] - 2026-12-29
 
 ### Added

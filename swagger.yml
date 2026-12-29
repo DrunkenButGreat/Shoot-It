@@ -1,0 +1,5327 @@
+openapi: 3.1.0
+info:
+  title: Shoot-It API
+  version: 1.32.1
+  description: >-
+    Interne HTTP-Schnittstelle der Webanwendung. Standardmäßig ist eine Auth.js-Sitzung erforderlich. Einzelne
+    Antworten enthalten weitere Felder. Fehlerantworten können leer sein. / Internal HTTP API of the web app.
+    Auth.js session required by default. Some responses contain additional fields. Error responses may be empty.
+servers:
+  - url: /
+security:
+  - SessionHTTPS: []
+  - SessionHTTP: []
+
+tags:
+  - name: Betrieb / Operations
+  - name: Anmeldung / Authentication
+  - name: Administration
+  - name: Profile / Profiles
+  - name: Projekte / Projects
+  - name: Casting
+  - name: Team und Verträge / Team and contracts
+  - name: Planung / Planning
+  - name: Moodboards
+  - name: Auswahl / Selection
+  - name: Ergebnisse / Results
+  - name: Medien / Media
+
+paths:
+
+  /api/health:
+    get:
+      tags:
+        - Betrieb / Operations
+      operationId: getHealth
+      summary: Version und Serverzeit abrufen / Get version and server time
+      security: []
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - timestamp
+                  - version
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - ok
+                  timestamp:
+                    type: string
+                    format: date-time
+                  version:
+                    type: string
+
+  /api/ready:
+    get:
+      tags:
+        - Betrieb / Operations
+      operationId: getReadiness
+      summary: Bereitschaft mit Datenbankabfrage prüfen / Check readiness with a database query
+      security: []
+      responses:
+        '200':
+          description: Datenbank lesbar, Status ok. / Database readable, status ok.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+        '503':
+          description: Datenbankabfrage fehlgeschlagen, Status unavailable. / Database query failed, status unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+
+  /api/auth/{nextauth}:
+    parameters:
+      - $ref: '#/components/parameters/nextauth'
+    get:
+      tags:
+        - Anmeldung / Authentication
+      operationId: getAuthAction
+      summary: Auth.js-Aktion oder OAuth-Rücksprung aufrufen / Request Auth.js action or OAuth callback
+      description: >-
+        Beispiele sind /api/auth/session, /api/auth/providers, /api/auth/csrf und /api/auth/callback/google. Für
+        mehrteilige Pfade die vollständige URL verwenden. / Examples include /api/auth/session,
+        /api/auth/providers, /api/auth/csrf and /api/auth/callback/google. Use the full URL for multi-segment
+        paths.
+      security:
+        - SessionHTTPS: []
+        - SessionHTTP: []
+        - {}
+      responses:
+        '200':
+          description: >-
+            Abhängig von der Aktion, etwa Sitzung, CSRF-Token oder Anmeldeseite. / Depends on the action, e.g.
+            session, CSRF token or login page.
+          content:
+            application/json:
+              schema: {}
+            text/html:
+              schema:
+                type: string
+        '302':
+          description: Weiterleitung zum Anbieter oder zur App. / Redirect to provider or app.
+        default:
+          description: Aktionsabhängige Antwort von Auth.js. / Action-specific Auth.js response.
+    post:
+      tags:
+        - Anmeldung / Authentication
+      operationId: postAuthAction
+      summary: Auth.js-Anmeldung, Abmeldung oder Sitzung verarbeiten / Process Auth.js sign-in, sign-out or session
+      description: >-
+        Das Protokoll hängt von der Aktion ab. Für callback/credentials sind E-Mail, Passwort, CSRF-Token und
+        das passende CSRF-Cookie nötig. Bevorzugt die Anmeldeseite verwenden. / The protocol depends on the
+        action. The credentials callback requires an email address, password, CSRF token and matching cookie.
+        Prefer the login page.
+      security:
+        - SessionHTTPS: []
+        - SessionHTTP: []
+        - {}
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                csrfToken:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+                callbackUrl:
+                  type: string
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: >-
+            Abhängig von der Aktion, etwa Sitzung, CSRF-Token oder Anmeldeseite. / Depends on the action, e.g.
+            session, CSRF token or login page.
+          content:
+            application/json:
+              schema: {}
+            text/html:
+              schema:
+                type: string
+        '302':
+          description: Weiterleitung zum Anbieter oder zur App. / Redirect to provider or app.
+        default:
+          description: Aktionsabhängige Antwort von Auth.js. / Action-specific Auth.js response.
+
+  /api/auth/register:
+    post:
+      tags:
+        - Anmeldung / Authentication
+      operationId: registerUser
+      summary: Konto mit E-Mail und Passwort anlegen / Register with email and password
+      description: >-
+        Der Modus INVITE_ONLY erfordert inviteCode. Das erste reguläre Konto erhält die Administration. Danach
+        separat anmelden. / INVITE_ONLY requires inviteCode. The first regular account becomes an administrator.
+        Sign in separately.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - email
+                - password
+              properties:
+                profileType:
+                  $ref: '#/components/schemas/ProfileType'
+                  default: STUDIO
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 100
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 6
+                  format: password
+                  writeOnly: true
+                inviteCode:
+                  type: string
+                  minLength: 0
+                  maxLength: 128
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Id'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/admin:
+    post:
+      tags:
+        - Administration
+      operationId: changeRegistration
+      summary: Registrierungsmodus ändern oder Einladung verwalten / Change registration mode or manage invitations
+      description: Nur mit Administrationsrechten. / Administrators only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required:
+                    - action
+                    - mode
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - mode
+                    mode:
+                      type: string
+                      enum:
+                        - OPEN
+                        - CLOSED
+                        - INVITE_ONLY
+                - type: object
+                  required:
+                    - action
+                    - days
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - invite
+                    days:
+                      type: integer
+                      minimum: 1
+                      maximum: 90
+                - type: object
+                  required:
+                    - action
+                    - id
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - revoke
+                    id:
+                      type: string
+                      minLength: 1
+                      maxLength: 100
+      responses:
+        '200':
+          description: Modus gespeichert oder Einladung widerrufen. / Mode saved or invitation revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        '201':
+          description: Einladung erstellt. Code nur jetzt sichtbar. / Invitation created. The code is shown only once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                properties:
+                  code:
+                    type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/Unsupported'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/admin/appearance:
+    post:
+      tags:
+        - Administration
+      operationId: setSiteImage
+      summary: Bild für Startseite, Anmeldung oder Registrierung setzen / Set home, sign-in or registration image
+      description: Nur mit Administrationsrechten. / Administrators only.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - slot
+                - file
+              properties:
+                slot:
+                  $ref: '#/components/schemas/AppearanceSlot'
+                file:
+                  type: string
+                  format: binary
+                  description: Foto bis 5 MiB. / Photo up to 5 MiB.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteImages'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags:
+        - Administration
+      operationId: resetSiteImage
+      summary: Standardbild wiederherstellen / Restore default image
+      description: Nur mit Administrationsrechten. / Administrators only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - slot
+              properties:
+                slot:
+                  $ref: '#/components/schemas/AppearanceSlot'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteImages'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/admin/pocket-id:
+    get:
+      tags:
+        - Administration
+      operationId: getPocketId
+      summary: Pocket-ID-Konfiguration ohne Secret lesen / Read Pocket ID settings without the secret
+      description: Nur mit Administrationsrechten. / Administrators only.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PocketIdSettings'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+        - Administration
+      operationId: checkPocketId
+      summary: OIDC-Discovery ohne Speichern prüfen / Check OIDC discovery without saving
+      description: Nur mit Administrationsrechten. / Administrators only.
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          description: >-
+            Browser-Ursprung der Instanz, z. B. https://shoot.example.org / Browser origin of the instance, e.g.
+            https://shoot.example.org
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - issuer
+              properties:
+                issuer:
+                  type: string
+                  minLength: 1
+                  maxLength: 2048
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/Unsupported'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - Administration
+      operationId: setPocketId
+      summary: Öffentliche URL und Pocket ID speichern / Save public URL and Pocket ID settings
+      description: >-
+        Nur mit Administrationsrechten. Ein leeres Secret behält den bisherigen Wert. Zum Aktivieren müssen
+        Issuer, Client-ID und Secret vorliegen. / Administrators only. An empty secret keeps the existing value.
+        Enabling requires issuer, client ID and secret.
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          description: >-
+            Browser-Ursprung der Instanz, z. B. https://shoot.example.org / Browser origin of the instance, e.g.
+            https://shoot.example.org
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - enabled
+                - issuer
+                - clientId
+              properties:
+                enabled:
+                  type: boolean
+                issuer:
+                  type: string
+                  minLength: 0
+                  maxLength: 2048
+                clientId:
+                  type: string
+                  minLength: 0
+                  maxLength: 512
+                publicUrl:
+                  type: string
+                  minLength: 0
+                  maxLength: 2048
+                clientSecret:
+                  type: string
+                  minLength: 0
+                  maxLength: 4096
+                  writeOnly: true
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PocketIdSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/Unsupported'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/user/profile:
+    get:
+      tags:
+        - Profile / Profiles
+      operationId: getMyProfile
+      summary: Eigenes Profil lesen / Read my profile
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  phone:
+                    type:
+                      - string
+                      - 'null'
+                  role:
+                    type:
+                      - string
+                      - 'null'
+                  bio:
+                    type:
+                      - string
+                      - 'null'
+                  brandingColor:
+                    type:
+                      - string
+                      - 'null'
+                  brandingImage:
+                    type:
+                      - string
+                      - 'null'
+                  profileType:
+                    $ref: '#/components/schemas/ProfileType'
+                  listedAsModel:
+                    type: boolean
+                  publicProfileEnabled:
+                    type: boolean
+                  name:
+                    type:
+                      - string
+                      - 'null'
+                  email:
+                    type: string
+                    format: email
+                  modelData:
+                    anyOf:
+                      - $ref: '#/components/schemas/ModelData'
+                      - type: 'null'
+                  modelImages:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ModelImage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+        - Profile / Profiles
+      operationId: updateMyProfile
+      summary: Eigenes Profil speichern / Update my profile
+      description: >-
+        Für modelData und listedAsModel auch profileType MODEL senden. / Include profileType MODEL to update
+        modelData or listedAsModel.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                phone:
+                  type:
+                    - string
+                    - 'null'
+                role:
+                  type:
+                    - string
+                    - 'null'
+                bio:
+                  type:
+                    - string
+                    - 'null'
+                brandingColor:
+                  type:
+                    - string
+                    - 'null'
+                brandingImage:
+                  type:
+                    - string
+                    - 'null'
+                profileType:
+                  $ref: '#/components/schemas/ProfileType'
+                listedAsModel:
+                  type: boolean
+                publicProfileEnabled:
+                  type: boolean
+                modelData:
+                  $ref: '#/components/schemas/ModelData'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Id'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/user/branding:
+    post:
+      tags:
+        - Profile / Profiles
+      operationId: setMyCover
+      summary: Profilbild für das Branding hochladen / Upload profile cover
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FileUpload'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageUrl'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/user/model-images:
+    post:
+      tags:
+        - Profile / Profiles
+      operationId: uploadModelImage
+      summary: Modelbild hinzufügen oder ersetzen / Add or replace model image
+      description: >-
+        Nur Modelprofile. JPEG, PNG oder WebP bis 20 MiB, zehn je Kategorie. Mit id ein Bild derselben Kategorie
+        ersetzen. / Model profiles only. JPEG, PNG or WebP up to 20 MiB, ten per category. Supply id to replace
+        an image of the same kind.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - kind
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                kind:
+                  type: string
+                  enum:
+                    - POLA
+                    - CURRENT
+                id:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+      responses:
+        '200':
+          description: Ersetzt / Replaced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelImages'
+        '201':
+          description: Hinzugefügt / Added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelImages'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - Profile / Profiles
+      operationId: choosePrimaryPola
+      summary: Hauptpola festlegen / Set primary pola
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelImages'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Profile / Profiles
+      operationId: deleteModelImage
+      summary: Modelbild löschen / Delete model image
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelImages'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/user/model-list:
+    post:
+      tags:
+        - Profile / Profiles
+      operationId: saveModelEntry
+      summary: Kontakt merken oder sperren / Save or block a contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required:
+                    - modelId
+                    - kind
+                  properties:
+                    modelId:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                    kind:
+                      type: string
+                      enum:
+                        - FAVORITE
+                        - BLOCKED
+                  additionalProperties: false
+                - type: object
+                  required:
+                    - applicationId
+                    - kind
+                  properties:
+                    applicationId:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                    kind:
+                      type: string
+                      enum:
+                        - FAVORITE
+                        - BLOCKED
+                  additionalProperties: false
+                - type: object
+                  required:
+                    - entryId
+                    - kind
+                  properties:
+                    entryId:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                    kind:
+                      type: string
+                      enum:
+                        - BLOCKED
+                  additionalProperties: false
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelListEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/user/model-list/{id}:
+    parameters:
+      - $ref: '#/components/parameters/entryId'
+    delete:
+      tags:
+        - Profile / Profiles
+      operationId: deleteModelEntry
+      summary: Listeneintrag entfernen / Remove list entry
+      responses:
+        '204':
+          description: Erfolgreich, kein Antworttext. / Success with no response body.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/users/check:
+    get:
+      tags:
+        - Profile / Profiles
+      operationId: findAccount
+      summary: Sichtbares Konto per E-Mail suchen / Find a visible account by email
+      parameters:
+        - name: email
+          in: query
+          required: true
+          schema:
+            type: string
+            format: email
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - found
+                properties:
+                  found:
+                    type: boolean
+                  user:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      name:
+                        type:
+                          - string
+                          - 'null'
+                      phone:
+                        type:
+                          - string
+                          - 'null'
+                      role:
+                        type:
+                          - string
+                          - 'null'
+                      bio:
+                        type:
+                          - string
+                          - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects:
+    get:
+      tags:
+        - Projekte / Projects
+      operationId: listProjects
+      summary: Eigene und explizit geteilte Projekte / List owned and explicitly shared projects
+      parameters:
+        - name: search
+          in: query
+          required: false
+          description: Name oder Ort / Name or location
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 10
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - projects
+                  - total
+                  - page
+                  - perPage
+                  - totalPages
+                properties:
+                  projects:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Project'
+                  total:
+                    type: integer
+                  page:
+                    type: integer
+                  perPage:
+                    type: integer
+                  totalPages:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Projekte / Projects
+      operationId: createProject
+      summary: Projekt erstellen / Create project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/ProjectFields'
+                - type: object
+                  required:
+                    - name
+            example:
+              name: Studio 01
+              date: '2027-05-04T08:00:00Z'
+              location: Berlin
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/recent:
+    get:
+      tags:
+        - Projekte / Projects
+      operationId: recentProjects
+      summary: Bis zu drei zuletzt geöffnete Projekte / List up to three recently opened projects
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NamedItem'
+                minItems: 0
+                maxItems: 3
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/projects/{id}:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Projekte / Projects
+      operationId: getProject
+      summary: Projekt mit Zugriffsrechten lesen / Get project with access grants
+      description: Projektzugriff erforderlich. / Project access required.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Project'
+                  - type: object
+                    properties:
+                      access:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            user:
+                              $ref: '#/components/schemas/Contact'
+                            role:
+                              type: string
+                              enum:
+                                - OWNER
+                                - EDITOR
+                                - VIEWER
+                      _count:
+                        type: object
+                        properties:
+                          moodboardLinks:
+                            type: integer
+                          participants:
+                            type: integer
+                          contracts:
+                            type: integer
+                          selectionImages:
+                            type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      tags:
+        - Projekte / Projects
+      operationId: updateProject
+      summary: Projektfelder ändern / Update project fields
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectFields'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Projekte / Projects
+      operationId: deleteProject
+      summary: Projekt löschen / Delete project
+      description: Nur der Projektinhaber. / Project owner only.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/visit:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    post:
+      tags:
+        - Projekte / Projects
+      operationId: recordVisit
+      summary: Besuch speichern / Record visit
+      description: Projektzugriff erforderlich. / Project access required.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/projects/{id}/template:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    patch:
+      tags:
+        - Projekte / Projects
+      operationId: setTemplate
+      summary: Vorlagenstatus ändern / Toggle template status
+      description: Nur der Projektinhaber. / Project owner only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - isTemplate
+              properties:
+                isTemplate:
+                  type: boolean
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags:
+        - Projekte / Projects
+      operationId: cloneTemplate
+      summary: Private Kopie aus Vorlage erstellen / Create private project from template
+      description: Nur der Projektinhaber. / Project owner only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - date
+                - zone
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                date:
+                  type: string
+                  format: date
+                zone:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  example: Europe/Berlin
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Id'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/projects/{id}/branding:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Projekte / Projects
+      operationId: listCoverSources
+      summary: Bilder für das Titelbild auflisten / List cover candidates
+      description: Nur der Projektinhaber. / Project owner only.
+      parameters:
+        - name: source
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - moodboard
+              - selection
+              - results
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100000
+            default: 0
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  images:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Media'
+                    minItems: 0
+                    maxItems: 48
+                  hasMore:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags:
+        - Projekte / Projects
+      operationId: uploadCover
+      summary: Titelbild hochladen / Upload project cover
+      description: Nur der Projektinhaber. / Project owner only.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FileUpload'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageUrl'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - Projekte / Projects
+      operationId: changeCover
+      summary: Titelbild auswählen oder ausrichten / Select or position cover
+      description: Nur der Projektinhaber. / Project owner only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required:
+                    - source
+                    - imageId
+                  properties:
+                    source:
+                      type: string
+                      enum:
+                        - moodboard
+                        - selection
+                        - results
+                    imageId:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                - type: object
+                  required:
+                    - action
+                    - x
+                    - y
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - position
+                    x:
+                      type: integer
+                      minimum: 0
+                      maximum: 100
+                    y:
+                      type: integer
+                      minimum: 0
+                      maximum: 100
+                    size:
+                      type: string
+                      enum:
+                        - narrow
+                        - standard
+                        - large
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ImageUrl'
+                  - $ref: '#/components/schemas/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+        - Projekte / Projects
+      operationId: removeCover
+      summary: Titelbild ausblenden / Detach project cover
+      description: Nur der Projektinhaber. / Project owner only.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/projects/{id}/casting:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    put:
+      tags:
+        - Casting
+      operationId: publishCasting
+      summary: Casting veröffentlichen oder ändern / Publish or edit casting call
+      description: >-
+        Nur der Projektinhaber. Bei privaten Projekten veröffentlicht publishProject=true auch die Projektseite.
+        Archive und Vorlagen sind gesperrt. / Project owner only. For private projects publishProject=true also
+        publishes the project page. Archived projects and templates are excluded.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - text
+                - budgetCents
+              properties:
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 5000
+                budgetCents:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000000
+                  description: >-
+                    Eurocent pro Model für das Shooting, 0 für TfP. / Euro cents per model for the shoot, 0 for
+                    TfP.
+                publishProject:
+                  type: boolean
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text:
+                    type: string
+                  budgetCents:
+                    type: integer
+                    minimum: 0
+                    maximum: 100000000
+                    description: >-
+                      Eurocent pro Model für das Shooting, 0 für TfP. / Euro cents per model for the shoot, 0
+                      for TfP.
+                  url:
+                    type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+        - Casting
+      operationId: endCasting
+      summary: Casting beenden und frühere Sichtbarkeit wiederherstellen / End casting and restore prior visibility
+      description: Nur der Projektinhaber. / Project owner only.
+      responses:
+        '204':
+          description: Erfolgreich, kein Antworttext. / Success with no response body.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/projects/{id}/applications:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Casting
+      operationId: listApplications
+      summary: Bewerbungen lesen / List applications
+      description: Nur der Projektinhaber. / Project owner only.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/Application'
+                    - type: object
+                      properties:
+                        images:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/Media'
+                        listEntry:
+                          anyOf:
+                            - $ref: '#/components/schemas/ModelListEntry'
+                            - type: 'null'
+                        user:
+                          anyOf:
+                            - $ref: '#/components/schemas/Contact'
+                            - type: 'null'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Casting
+      operationId: submitApplication
+      summary: Bewerbung senden / Submit application
+      description: >-
+        Gäste benötigen name, email und recaptchaToken. Für ein Casting den aktiven castingCode mitsenden.
+        Modelprofile verwenden usesModelProfile=true, Hauptpola und Maße aus dem Konto. Sonst erfordert die
+        Rolle Model ein pola und modelData mit height, bust, waist und hips. / Guests need name, email and
+        recaptchaToken. Send the active castingCode for a casting call. Model accounts use usesModelProfile=true
+        with the primary pola and measurements on file. Other model applicants must include pola and modelData
+        with height, bust, waist and hips.
+      security:
+        - SessionHTTPS: []
+        - SessionHTTP: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - role
+              properties:
+                role:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                email:
+                  type: string
+                  format: email
+                  maxLength: 320
+                message:
+                  type: string
+                  minLength: 0
+                  maxLength: 5000
+                portfolioUrl:
+                  type: string
+                  minLength: 0
+                  maxLength: 2048
+                instagramUrl:
+                  type: string
+                  minLength: 0
+                  maxLength: 2048
+                castingCode:
+                  type: string
+                recaptchaToken:
+                  type: string
+                usesModelProfile:
+                  type: string
+                  enum:
+                    - 'true'
+                    - 'false'
+                modelData:
+                  type: string
+                  contentMediaType: application/json
+                  example: '{"height":"175","bust":"90","waist":"68","hips":"95"}'
+                pola:
+                  type: string
+                  format: binary
+                images:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/applications/{applicationId}:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/applicationId'
+    patch:
+      tags:
+        - Casting
+      operationId: decideApplication
+      summary: Bewerbung annehmen, ablehnen oder zurückziehen / Accept, reject or withdraw application
+      description: >-
+        Die Projektleitung entscheidet. Bewerbende dürfen die eigene Bewerbung zurückziehen. / The owner
+        decides. Applicants may withdraw their own submission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - ACCEPTED
+                    - REJECTED
+                    - WITHDRAWN
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Casting
+      operationId: deleteApplication
+      summary: Bewerbung löschen / Delete application
+      description: Projektinhaber oder zugehöriges Konto. / Project owner or applicant account.
+      responses:
+        '204':
+          description: Erfolgreich, kein Antworttext. / Success with no response body.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/participants:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Team und Verträge / Team and contracts
+      operationId: listParticipants
+      summary: Beteiligte auflisten / List participants
+      description: Projektzugriff erforderlich. / Project access required.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  participants:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Participant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Team und Verträge / Team and contracts
+      operationId: addParticipant
+      summary: Person hinzufügen / Add participant
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/ParticipantFields'
+                - type: object
+                  required:
+                    - name
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Participant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/participants/{participantId}:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/participantId'
+    put:
+      tags:
+        - Team und Verträge / Team and contracts
+      operationId: editParticipant
+      summary: Kontaktdaten ändern / Edit participant
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParticipantFields'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Participant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Team und Verträge / Team and contracts
+      operationId: deleteParticipant
+      summary: Person aus Projekt entfernen / Remove participant
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/participants/{participantId}/image:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/participantId'
+    post:
+      tags:
+        - Team und Verträge / Team and contracts
+      operationId: uploadParticipantImage
+      summary: Porträt hinzufügen / Upload portrait
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FileUpload'
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/projects/{id}/contracts:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Team und Verträge / Team and contracts
+      operationId: listContracts
+      summary: Verträge mit Unterschriften auflisten / List contracts with signatures
+      description: Projektzugriff erforderlich. / Project access required.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  contracts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Contract'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Team und Verträge / Team and contracts
+      operationId: createContract
+      summary: Vertrag erstellen / Create contract
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractInput'
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/contracts/{contractId}:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/contractId'
+    get:
+      tags:
+        - Team und Verträge / Team and contracts
+      operationId: getContract
+      summary: Vertrag lesen / Read contract
+      description: Projektzugriff erforderlich. / Project access required.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      tags:
+        - Team und Verträge / Team and contracts
+      operationId: updateContract
+      summary: Titel und Inhalt ersetzen / Replace title and content
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractInput'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Team und Verträge / Team and contracts
+      operationId: deleteContract
+      summary: Vertrag löschen / Delete contract
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/contracts/{contractId}/sign:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/contractId'
+    post:
+      tags:
+        - Team und Verträge / Team and contracts
+      operationId: signContract
+      summary: Vertrag unterschreiben / Sign contract
+      description: >-
+        Projektzugriff erforderlich. IP-Adresse und User-Agent werden mitgespeichert. / Project access required.
+        IP address and user agent are recorded.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - signature
+                - name
+                - email
+              properties:
+                signature:
+                  type: string
+                  minLength: 1
+                  description: Base64-Signatur / Base64 signature
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                email:
+                  type: string
+                  format: email
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Signature'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/appointments:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Planung / Planning
+      operationId: listAppointments
+      summary: Termine mit Antworten auflisten / List slots and responses
+      description: Projektzugriff erforderlich. / Project access required.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Appointment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+        - Planung / Planning
+      operationId: createAppointment
+      summary: Termin vorschlagen / Propose appointment
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - startTime
+                - endTime
+              properties:
+                startTime:
+                  type: string
+                  format: date-time
+                endTime:
+                  type: string
+                  format: date-time
+                color:
+                  type:
+                    - string
+                    - 'null'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/appointments/{slotId}:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/slotId'
+    patch:
+      tags:
+        - Planung / Planning
+      operationId: updateAppointment
+      summary: Termin ändern / Edit appointment
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                startTime:
+                  type: string
+                  format: date-time
+                endTime:
+                  type: string
+                  format: date-time
+                color:
+                  type:
+                    - string
+                    - 'null'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Planung / Planning
+      operationId: deleteAppointment
+      summary: Termin löschen / Delete appointment
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      responses:
+        '204':
+          description: Erfolgreich, kein Antworttext. / Success with no response body.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/appointments/{slotId}/respond:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/slotId'
+    post:
+      tags:
+        - Planung / Planning
+      operationId: respondToAppointment
+      summary: Eigene Antwort speichern / Save my response
+      description: Projektzugriff erforderlich. / Project access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  $ref: '#/components/schemas/Decision'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlotResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/callsheet:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Planung / Planning
+      operationId: getCallsheet
+      summary: Callsheet mit Ablauf abrufen / Get call sheet with schedule
+      description: Projektzugriff erforderlich. / Project access required.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  callsheet:
+                    anyOf:
+                      - $ref: '#/components/schemas/Callsheet'
+                      - type: 'null'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Planung / Planning
+      operationId: saveCallsheet
+      summary: Callsheet anlegen oder ändern / Create or update call sheet
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                callTime:
+                  type: string
+                  format: date-time
+                startTime:
+                  type: string
+                  format: date-time
+                endTime:
+                  type: string
+                  format: date-time
+                wrapTime:
+                  type: string
+                  format: date-time
+                locationName:
+                  type: string
+                  minLength: 0
+                  maxLength: 200
+                locationAddress:
+                  type: string
+                  minLength: 0
+                  maxLength: 500
+                weatherInfo:
+                  type: string
+                  minLength: 0
+                  maxLength: 500
+                dresscode:
+                  type: string
+                  minLength: 0
+                  maxLength: 500
+                locationNotes:
+                  type: string
+                  minLength: 0
+                  maxLength: 5000
+                equipmentList:
+                  type: string
+                  minLength: 0
+                  maxLength: 5000
+                additionalNotes:
+                  type: string
+                  minLength: 0
+                  maxLength: 5000
+                parkingInfo:
+                  type: string
+                  minLength: 0
+                  maxLength: 2000
+                emergencyContact:
+                  type: string
+                  minLength: 0
+                  maxLength: 100
+                emergencyPhone:
+                  type: string
+                  minLength: 0
+                  maxLength: 50
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Callsheet'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/callsheet/schedule:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    post:
+      tags:
+        - Planung / Planning
+      operationId: addScheduleItem
+      summary: Programmpunkt ergänzen / Add schedule item
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - time
+                - activity
+              properties:
+                time:
+                  type: string
+                  format: date-time
+                duration:
+                  type: integer
+                  description: Minuten / Minutes
+                activity:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                notes:
+                  type: string
+                  minLength: 0
+                  maxLength: 1000
+                order:
+                  type: integer
+                  default: 0
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/calendar:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Planung / Planning
+      operationId: downloadCalendar
+      summary: Kalender exportieren / Export calendar
+      description: Projektzugriff erforderlich. / Project access required.
+      responses:
+        '200':
+          description: shoot-it.ics
+          content:
+            text/calendar:
+              schema:
+                type: string
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/projects/{id}/plan:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    post:
+      tags:
+        - Planung / Planning
+      operationId: updatePlan
+      summary: Shootingplan, Bildstatus oder Downloadlink ändern / Manage plan, edit status or delivery link
+      description: >-
+        Bearbeitungsrechte erforderlich. id bezeichnet bei check und remove den Planpunkt, bei status ein
+        Auswahlbild, bei share und revoke eine Ergebnisdatei. share ersetzt den alten Link. / Edit access
+        required. id refers to a plan item for check and remove, a selection image for status and a result file
+        for share and revoke. Sharing replaces the previous link.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required:
+                    - action
+                    - kind
+                    - title
+                    - due
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - add
+                    kind:
+                      type: string
+                      enum:
+                        - shot
+                        - task
+                    title:
+                      type: string
+                      minLength: 1
+                      maxLength: 240
+                    due:
+                      type:
+                        - string
+                        - 'null'
+                      format: date
+                - type: object
+                  required:
+                    - action
+                    - id
+                    - done
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - check
+                    id:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                    done:
+                      type: boolean
+                - type: object
+                  required:
+                    - action
+                    - id
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - remove
+                    id:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                - type: object
+                  required:
+                    - action
+                    - id
+                    - status
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - status
+                    id:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                    status:
+                      type: string
+                      enum:
+                        - pending
+                        - editing
+                        - ready
+                - type: object
+                  required:
+                    - action
+                    - id
+                    - variant
+                    - days
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - share
+                    id:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                    variant:
+                      type: string
+                      enum:
+                        - original
+                        - web
+                    days:
+                      type: integer
+                      minimum: 1
+                      maximum: 30
+                - type: object
+                  required:
+                    - action
+                    - id
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - revoke
+                    id:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+      responses:
+        '200':
+          description: share – privater Downloadpfad / private download path
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - path
+                properties:
+                  path:
+                    type: string
+        '204':
+          description: Erfolgreich, kein Antworttext. / Success with no response body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/projects/{id}/production:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    post:
+      tags:
+        - Planung / Planning
+      operationId: updateProduction
+      summary: Motiv zuordnen, Versionen anlegen oder abnehmen / Assign shot, link versions or approve
+      description: >-
+        approve erfordert Projektzugriff, shot und versions Bearbeitungsrechte. / approve requires membership,
+        shot and versions require edit access.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required:
+                    - action
+                    - id
+                    - referenceId
+                    - subjectId
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - shot
+                    id:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                    referenceId:
+                      type:
+                        - string
+                        - 'null'
+                      minLength: 1
+                      maxLength: 128
+                    subjectId:
+                      type:
+                        - string
+                        - 'null'
+                      minLength: 1
+                      maxLength: 128
+                - type: object
+                  required:
+                    - action
+                    - links
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - versions
+                    links:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                          - fileId
+                          - imageId
+                        properties:
+                          fileId:
+                            type: string
+                            minLength: 1
+                            maxLength: 128
+                          imageId:
+                            type: string
+                            minLength: 1
+                            maxLength: 128
+                      minItems: 1
+                      maxItems: 100
+                - type: object
+                  required:
+                    - action
+                    - fileId
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - approve
+                    fileId:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+      responses:
+        '204':
+          description: Erfolgreich, kein Antworttext. / Success with no response body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/user/moodboards:
+    get:
+      tags:
+        - Moodboards
+      operationId: listMyMoodboards
+      summary: Eigene Bibliothek durchsuchen / Search my library
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: includeArchived
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Moodboard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Moodboards
+      operationId: createMoodboard
+      summary: Bibliotheksgruppe erstellen / Create library group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewGroup'
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Moodboard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/user/moodboards/{id}:
+    parameters:
+      - $ref: '#/components/parameters/libraryId'
+    put:
+      tags:
+        - Moodboards
+      operationId: updateMoodboard
+      summary: Eigene Gruppe ändern oder archivieren / Edit or archive my group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                description:
+                  type: string
+                  minLength: 0
+                  maxLength: 5000
+                isFavorite:
+                  type: boolean
+                isArchived:
+                  type: boolean
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Moodboard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Moodboards
+      operationId: deleteMoodboard
+      summary: Eigene Gruppe samt Bildern löschen / Delete my group and images
+      responses:
+        '204':
+          description: Erfolgreich, kein Antworttext. / Success with no response body.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/user/moodboards/{id}/images:
+    parameters:
+      - $ref: '#/components/parameters/libraryId'
+    post:
+      tags:
+        - Moodboards
+      operationId: addLibraryImage
+      summary: Datei in eigene Gruppe laden / Upload file to my group
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FileUpload'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/moodboard:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Moodboards
+      operationId: projectMoodboards
+      summary: Projektgruppen mit Kommentaren / List project groups and comments
+      description: Projektzugriff erforderlich. / Project access required.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  groups:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Moodboard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/moodboard/groups:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    post:
+      tags:
+        - Moodboards
+      operationId: createProjectGroup
+      summary: Projektgruppe anlegen / Create project group
+      description: Projektzugriff erforderlich. / Project access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewGroup'
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Moodboard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/moodboard/link:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    post:
+      tags:
+        - Moodboards
+      operationId: linkMoodboard
+      summary: Eigene Gruppe verknüpfen / Link my group
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - groupId
+              properties:
+                groupId:
+                  type: string
+                  description: CUID
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  groupId:
+                    type: string
+                  projectId:
+                    type: string
+                  group:
+                    $ref: '#/components/schemas/Moodboard'
+                  status:
+                    $ref: '#/components/schemas/Decision'
+                  order:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/moodboard/groups/{groupId}:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/groupId'
+    put:
+      tags:
+        - Moodboards
+      operationId: updateProjectGroup
+      summary: Gruppenstatus, Reihenfolge oder Details ändern / Edit group status, order or details
+      description: >-
+        Projektzugriff erforderlich. Nur der Gruppeninhaber kann Name, Beschreibung und Favorit ändern. /
+        Project access required. Only the group owner can change name, description and favorite.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                description:
+                  type: string
+                  minLength: 0
+                  maxLength: 5000
+                isFavorite:
+                  type: boolean
+                status:
+                  $ref: '#/components/schemas/Decision'
+                order:
+                  type: integer
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Moodboard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Moodboards
+      operationId: unlinkMoodboard
+      summary: Gruppe vom Projekt lösen / Unlink group
+      description: >-
+        Projektzugriff erforderlich. Die letzte Verknüpfung löscht eine Projektgruppe samt Bildern.
+        Bibliotheksgruppen bleiben erhalten. / Project access required. Removing the last link deletes a project
+        group and its images. Library groups remain.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/moodboard/groups/{groupId}/comments:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/groupId'
+    post:
+      tags:
+        - Moodboards
+      operationId: commentOnGroup
+      summary: Gruppe kommentieren / Comment on group
+      description: Projektzugriff erforderlich. / Project access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - content
+              properties:
+                content:
+                  type: string
+                  minLength: 1
+                  maxLength: 5000
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/moodboard/groups/{groupId}/images:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/groupId'
+    post:
+      tags:
+        - Moodboards
+      operationId: uploadGroupImage
+      summary: Datei in Projektgruppe laden / Upload file to project group
+      description: >-
+        Bearbeitungsrechte erforderlich. Bei Bibliotheksgruppen zusätzlich Gruppeninhaber. / Edit access
+        required. Library groups also require group ownership.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FileUpload'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/moodboard/groups/{groupId}/scan:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/groupId'
+    post:
+      tags:
+        - Moodboards
+      operationId: scanGroup
+      summary: Ordner in Moodboard importieren / Import folder into moodboard
+      description: >-
+        Bearbeitungsrechte erforderlich. Bei Bibliotheksgruppen zusätzlich Gruppeninhaber. / Edit access
+        required. Library groups also require group ownership.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportFolder'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/moodboards/images:
+    delete:
+      tags:
+        - Moodboards
+      operationId: deleteMoodboardImages
+      summary: Bilder eigener Gruppen löschen / Delete images in my groups
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - imageIds
+              properties:
+                imageIds:
+                  type: array
+                  items:
+                    type: string
+                  minItems: 1
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeCount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/moodboards/download:
+    post:
+      tags:
+        - Moodboards
+      operationId: downloadMoodboards
+      summary: Eigene Moodboards herunterladen / Download my moodboards
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                imageIds:
+                  type: array
+                  items:
+                    type: string
+                groupIds:
+                  type: array
+                  items:
+                    type: string
+                mode:
+                  type: string
+                  enum:
+                    - manifest
+              anyOf:
+                - type: object
+                  required:
+                    - imageIds
+                  properties:
+                    imageIds:
+                      type: array
+                      items:
+                        type: string
+                      minItems: 1
+                - type: object
+                  required:
+                    - groupIds
+                  properties:
+                    groupIds:
+                      type: array
+                      items:
+                        type: string
+                      minItems: 1
+      responses:
+        '200':
+          description: ZIP oder Dateiliste bei mode=manifest / ZIP or file list for mode=manifest
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadManifest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/selection:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Auswahl / Selection
+      operationId: listSelection
+      summary: Auswahl nach eigenen Bewertungen filtern / Filter selection by my ratings
+      description: Projektzugriff erforderlich. / Project access required.
+      parameters:
+        - name: stars
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+        - name: color
+          in: query
+          schema:
+            type: string
+            enum:
+              - RED
+              - YELLOW
+              - GREEN
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  images:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SelectionImage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/selection/folders:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Auswahl / Selection
+      operationId: listSelectionFolders
+      summary: Auswahlordner mit Bildern lesen / List selection folders with images
+      description: Projektzugriff erforderlich. / Project access required.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/Folder'
+                    - type: object
+                      properties:
+                        images:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/SelectionImage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - Auswahl / Selection
+      operationId: createSelectionFolder
+      summary: Auswahlordner erstellen / Create selection folder
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FolderInput'
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Folder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/selection/folders/{folderId}:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/folderId'
+    patch:
+      tags:
+        - Auswahl / Selection
+      operationId: updateSelectionFolder
+      summary: Ordner umbenennen oder verschieben / Rename or move folder
+      description: >-
+        Bearbeitungsrechte erforderlich. Ohne parentId wird der Ordner ins Hauptverzeichnis verschoben. / Edit
+        access required. Omitting parentId moves the folder to the root.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FolderInput'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Folder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Auswahl / Selection
+      operationId: deleteSelectionFolder
+      summary: Ordner mit Unterordnern und Bildern löschen / Delete folder tree and images
+      description: >-
+        Bearbeitungsrechte erforderlich. Verbindlich abgegebene Bilder verhindern das Löschen (409). / Edit
+        access required. Submitted picks prevent deletion (409).
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/selection/images:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    post:
+      tags:
+        - Auswahl / Selection
+      operationId: uploadSelectionImage
+      summary: Auswahlbild hochladen / Upload selection image
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                relativePath:
+                  type: string
+                folderId:
+                  type: string
+                  description: Hat Vorrang vor relativePath. / Takes precedence over relativePath.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SelectionImage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/selection/scan:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    post:
+      tags:
+        - Auswahl / Selection
+      operationId: scanSelection
+      summary: Lokale Bilder in Auswahl kopieren / Copy local images to selection
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportFolder'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  count:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/selection/images/bulk:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    patch:
+      tags:
+        - Auswahl / Selection
+      operationId: moveSelectionImages
+      summary: Auswahlbilder verschieben / Move selection images
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/SelectionIds'
+                - type: object
+                  required:
+                    - folderId
+                  properties:
+                    folderId:
+                      type:
+                        - string
+                        - 'null'
+                      description: Ordner-ID, root oder null / Folder ID, root or null
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeCount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - Auswahl / Selection
+      operationId: deleteSelectionImages
+      summary: Auswahlbilder löschen / Delete selection images
+      description: >-
+        Bearbeitungsrechte erforderlich. Verbindlich abgegebene Bilder verhindern das Löschen (409). / Edit
+        access required. Submitted picks prevent deletion (409).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SelectionIds'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeCount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/selection/download:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    post:
+      tags:
+        - Auswahl / Selection
+      operationId: downloadSelection
+      summary: Auswahl herunterladen / Download selection
+      description: >-
+        Projektzugriff oder öffentliches Projekt mit showSelectionPublicly und allowSelectionDownload. /
+        Requires project access or a public project with showSelectionPublicly and allowSelectionDownload.
+      security:
+        - SessionHTTPS: []
+        - SessionHTTP: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DownloadSelection'
+      responses:
+        '200':
+          description: ZIP oder Dateiliste bei mode=manifest / ZIP or file list for mode=manifest
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadManifest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/proof:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Auswahl / Selection
+      operationId: getProof
+      summary: Persönliche Auswahl und Vorgaben abrufen / Get personal selection and requirements
+      description: >-
+        Gäste benötigen isPublic, showSelectionPublicly und allowGuestSelection. / Guests require isPublic,
+        showSelectionPublicly and allowGuestSelection. Gäste erhalten das Cookie shootit_proof. Nur Bearbeitende
+        sehen alle Listen. / Guests receive a shootit_proof cookie. Only editors and owners see all lists.
+      security:
+        - SessionHTTPS: []
+        - SessionHTTP: []
+        - {}
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - mine
+                  - lists
+                  - editor
+                  - guest
+                  - target
+                  - due
+                properties:
+                  mine:
+                    anyOf:
+                      - $ref: '#/components/schemas/ProofList'
+                      - type: 'null'
+                  lists:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProofList'
+                  editor:
+                    type: boolean
+                  guest:
+                    type: boolean
+                  target:
+                    type:
+                      - integer
+                      - 'null'
+                    minimum: 1
+                    maximum: 100000
+                  due:
+                    type:
+                      - string
+                      - 'null'
+                    format: date
+          headers:
+            Set-Cookie:
+              description: Neue Gastkennung / New guest identifier
+              schema:
+                type: string
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+        - Auswahl / Selection
+      operationId: updateProof
+      summary: Bewerten, kommentieren, abgeben oder wieder öffnen / Rate, comment, submit or reopen
+      description: >-
+        Gäste benötigen isPublic, showSelectionPublicly und allowGuestSelection. / Guests require isPublic,
+        showSelectionPublicly and allowGuestSelection. Zuerst GET aufrufen. Bei rate löscht null den jeweiligen
+        Wert. Gäste senden beim Abgeben name. settings, resolve und reopen erfordern Bearbeitungsrechte. / Call
+        GET first. With rate, null clears a value. Guests submit with name. Editing rights are required for
+        settings, resolve and reopen.
+      security:
+        - SessionHTTPS: []
+        - SessionHTTP: []
+        - GuestProof: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required:
+                    - action
+                    - imageId
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - rate
+                    imageId:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                    stars:
+                      type:
+                        - integer
+                        - 'null'
+                      minimum: 1
+                      maximum: 5
+                    color:
+                      enum:
+                        - RED
+                        - YELLOW
+                        - GREEN
+                        - null
+                  anyOf:
+                    - required:
+                        - stars
+                    - required:
+                        - color
+                - type: object
+                  required:
+                    - action
+                    - imageId
+                    - text
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - note
+                    imageId:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                    text:
+                      type: string
+                      minLength: 1
+                      maxLength: 2000
+                    point:
+                      type: object
+                      required:
+                        - x
+                        - y
+                      properties:
+                        x:
+                          type: number
+                          minimum: 0
+                          maximum: 1
+                        y:
+                          type: number
+                          minimum: 0
+                          maximum: 1
+                - type: object
+                  required:
+                    - action
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - submit
+                    name:
+                      type: string
+                      minLength: 0
+                      maxLength: 100
+                - type: object
+                  required:
+                    - action
+                    - listId
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - reopen
+                    listId:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                - type: object
+                  required:
+                    - action
+                    - noteId
+                    - done
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - resolve
+                    noteId:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                    done:
+                      type: boolean
+                - type: object
+                  required:
+                    - action
+                    - target
+                    - due
+                  properties:
+                    action:
+                      type: string
+                      enum:
+                        - settings
+                    target:
+                      type:
+                        - integer
+                        - 'null'
+                      minimum: 1
+                      maximum: 100000
+                    due:
+                      type:
+                        - string
+                        - 'null'
+                      format: date
+            example:
+              action: rate
+              imageId: img_123
+              stars: 5
+              color: GREEN
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            Cookie fehlt, Liste gesperrt oder falsche Bildanzahl / Missing cookie, locked list or wrong image
+            count
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - cookie
+                      - locked
+                      - count
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/selection/{imageId}/rating:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/imageId'
+    put:
+      tags:
+        - Auswahl / Selection
+      operationId: legacyRating
+      summary: Veraltete Bewertung / Retired rating endpoint
+      deprecated: true
+      security: []
+      responses:
+        '410':
+          description: >-
+            POST /api/projects/{id}/proof mit action=rate verwenden. / Use POST /api/projects/{id}/proof with
+            action=rate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/projects/{id}/results:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Ergebnisse / Results
+      operationId: getResults
+      summary: Ergebnisse mit Ordnerstruktur abrufen / Get results and folder structure
+      description: >-
+        Projektzugriff oder öffentliches Projekt mit showResultsPublicly. / Requires project access or a public
+        project with showResultsPublicly.
+      security:
+        - SessionHTTPS: []
+        - SessionHTTP: []
+        - {}
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  folders:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Folder'
+                        - type: object
+                          properties:
+                            images:
+                              type: array
+                              items:
+                                $ref: '#/components/schemas/ResultFile'
+                  rootImages:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ResultFile'
+                  galleryLayout:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/results/folders:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    post:
+      tags:
+        - Ergebnisse / Results
+      operationId: createResultFolder
+      summary: Ergebnisordner anlegen / Create result folder
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FolderInput'
+      responses:
+        '201':
+          description: Erstellt / Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Folder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/results/folders/{folderId}:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/folderId'
+    delete:
+      tags:
+        - Ergebnisse / Results
+      operationId: deleteResultFolder
+      summary: Ergebnisordner mit allen Inhalten löschen / Delete result folder and contents
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/results/folders/{folderId}/images:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/folderId'
+    post:
+      tags:
+        - Ergebnisse / Results
+      operationId: addFileToFolder
+      summary: Ergebnis in Ordner hochladen / Upload result into folder
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResultUpload'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultFile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/results/images:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    post:
+      tags:
+        - Ergebnisse / Results
+      operationId: uploadResult
+      summary: Ergebnis hochladen / Upload result file
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResultUpload'
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultFile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/results/images/{imageId}:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/imageId'
+    delete:
+      tags:
+        - Ergebnisse / Results
+      operationId: deleteResult
+      summary: Ergebnisdatei löschen / Delete result file
+      description: Bearbeitungsrechte erforderlich. / Edit access required.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/results/images/bulk:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    delete:
+      tags:
+        - Ergebnisse / Results
+      operationId: deleteResults
+      summary: Mehrere Ergebnisdateien löschen / Delete multiple results
+      description: Nur der Projektinhaber. / Project owner only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - imageIds
+              properties:
+                imageIds:
+                  type: array
+                  items:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                  minItems: 1
+                  maxItems: 10000
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeCount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/projects/{id}/results/download:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    post:
+      tags:
+        - Ergebnisse / Results
+      operationId: downloadResults
+      summary: Ergebnisse herunterladen / Download results
+      description: >-
+        Projektzugriff oder öffentliches Projekt mit showResultsPublicly. / Requires project access or a public
+        project with showResultsPublicly.
+      security:
+        - SessionHTTPS: []
+        - SessionHTTP: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DownloadSelection'
+      responses:
+        '200':
+          description: ZIP oder Dateiliste bei mode=manifest / ZIP or file list for mode=manifest
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadManifest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/delivery/{fileId}:
+    parameters:
+      - $ref: '#/components/parameters/fileId'
+    get:
+      tags:
+        - Ergebnisse / Results
+      operationId: deliverFile
+      summary: Original oder Web-JPEG abrufen / Download original or web JPEG
+      description: >-
+        Projektzugriff oder gültiger key aus der Aktion share. Bei key gilt die im Link festgelegte Variante.
+        web ist nur für Fotos verfügbar. / Project access or a valid key from share. The link determines the
+        variant when key is present. Only photos support web.
+      security:
+        - SessionHTTPS: []
+        - SessionHTTP: []
+        - DeliveryKey: []
+      parameters:
+        - name: variant
+          in: query
+          schema:
+            type: string
+            enum:
+              - original
+              - web
+            default: original
+      responses:
+        '200':
+          description: Download
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /api/local-media:
+    get:
+      tags:
+        - Medien / Media
+      operationId: getLocalFolders
+      summary: Importordner auflisten / List import folders
+      description: Bei fehlendem Lesezugriff ist die Liste leer. / Returns an empty list if the directory cannot be read.
+      responses:
+        '200':
+          description: Erfolgreich / Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - folders
+                properties:
+                  folders:
+                    type: array
+                    items:
+                      type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/uploads/{path}:
+    parameters:
+      - $ref: '#/components/parameters/path'
+    get:
+      tags:
+        - Medien / Media
+      operationId: streamUpload
+      summary: Mediendatei oder Byte-Bereich abrufen / Stream media file or byte range
+      description: >-
+        Die App prüft die Freigabe je Datei. Mehrteiligen Pfad aus der Original-URL übernehmen. / Access is
+        checked for each file. Preserve the multi-segment path returned by the app.
+      security:
+        - SessionHTTPS: []
+        - SessionHTTP: []
+        - {}
+      parameters:
+        - name: Range
+          in: header
+          required: false
+          schema:
+            type: string
+            example: bytes=0-1023
+      responses:
+        '200':
+          description: Vollständige Datei / Complete file
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+            video/*:
+              schema:
+                type: string
+                format: binary
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '206':
+          description: Teilbereich / Partial content
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+            video/*:
+              schema:
+                type: string
+                format: binary
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Content-Range:
+              schema:
+                type: string
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '416':
+          $ref: '#/components/responses/Range'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+components:
+  securitySchemes:
+    SessionHTTPS:
+      type: apiKey
+      in: cookie
+      name: __Secure-authjs.session-token
+      description: Auth.js-Sitzung bei öffentlicher HTTPS-Adresse. / Auth.js session for public HTTPS origins.
+    SessionHTTP:
+      type: apiKey
+      in: cookie
+      name: authjs.session-token
+      description: Auth.js-Sitzung für lokales HTTP. / Auth.js session for local HTTP.
+    GuestProof:
+      type: apiKey
+      in: cookie
+      name: shootit_proof
+      description: Gastkennung aus GET /api/projects/{id}/proof. / Guest identity issued by GET /api/projects/{id}/proof.
+    DeliveryKey:
+      type: apiKey
+      in: query
+      name: key
+      description: Zeitlich begrenzter Freigabeschlüssel im Downloadlink. / Expiring share key in the download link.
+
+  parameters:
+    nextauth:
+      name: nextauth
+      in: path
+      required: true
+      description: >-
+        Auth.js-Aktion inklusive möglicher Unterpfade, z. B. session oder callback/google. / Auth.js action
+        including subpaths, e.g. session or callback/google.
+      schema:
+        type: string
+        example: session
+    entryId:
+      name: id
+      in: path
+      required: true
+      description: ID des eigenen Listeneintrags. / ID of your list entry.
+      schema:
+        type: string
+    projectId:
+      name: id
+      in: path
+      required: true
+      description: >-
+        Interne Projekt-ID, kein öffentlicher Kurzcode. / Internal project ID, distinct from the public short
+        code.
+      schema:
+        type: string
+    applicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+    participantId:
+      name: participantId
+      in: path
+      required: true
+      schema:
+        type: string
+    contractId:
+      name: contractId
+      in: path
+      required: true
+      schema:
+        type: string
+    slotId:
+      name: slotId
+      in: path
+      required: true
+      schema:
+        type: string
+    libraryId:
+      name: id
+      in: path
+      required: true
+      description: ID der eigenen Moodboard-Gruppe. / ID of your moodboard group.
+      schema:
+        type: string
+    groupId:
+      name: groupId
+      in: path
+      required: true
+      schema:
+        type: string
+    folderId:
+      name: folderId
+      in: path
+      required: true
+      schema:
+        type: string
+    imageId:
+      name: imageId
+      in: path
+      required: true
+      schema:
+        type: string
+    fileId:
+      name: fileId
+      in: path
+      required: true
+      schema:
+        type: string
+    path:
+      name: path
+      in: path
+      required: true
+      description: >-
+        Vollständiger relativer Medienpfad nach /api/uploads/ einschließlich aller Unterordner. Die gelieferte
+        URL unverändert verwenden. / Relative media path after /api/uploads/ including all subfolders. Use the
+        URL as returned.
+      schema:
+        type: string
+        example: selection/projekt/datei.jpg
+
+  responses:
+    BadRequest:
+      description: Ungültige Eingabe oder fehlende Pflichtfelder. / Invalid input or missing fields.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+        text/plain:
+          schema:
+            type: string
+    Unauthorized:
+      description: Keine gültige Sitzung. / No valid session.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+        text/plain:
+          schema:
+            type: string
+    Forbidden:
+      description: Zugriff oder Aktion nicht erlaubt. / Access or operation denied.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+        text/plain:
+          schema:
+            type: string
+    NotFound:
+      description: Ressource fehlt oder ist nicht sichtbar. / Resource missing or unavailable to caller.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+        text/plain:
+          schema:
+            type: string
+    Conflict:
+      description: Konflikt mit dem aktuellen Zustand. / Conflict with current state.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+        text/plain:
+          schema:
+            type: string
+    TooLarge:
+      description: Anfrage zu groß. / Request too large.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+        text/plain:
+          schema:
+            type: string
+    Unsupported:
+      description: Content-Type muss application/json sein. / Content-Type must be application/json.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+        text/plain:
+          schema:
+            type: string
+    Range:
+      description: Ungültiger oder nicht erfüllbarer Byte-Bereich. / Invalid or unsatisfiable byte range.
+    Unprocessable:
+      description: Datei konnte nicht verarbeitet werden. / File processing failed.
+    ServerError:
+      description: Interner Fehler. / Internal error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+        text/plain:
+          schema:
+            type: string
+
+  schemas:
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+    Ok:
+      type: object
+      required:
+        - ok
+      properties:
+        ok:
+          type: boolean
+    Success:
+      type: object
+      required:
+        - success
+      properties:
+        success:
+          type: boolean
+    ChangeCount:
+      type: object
+      required:
+        - success
+        - count
+      properties:
+        success:
+          type: boolean
+        count:
+          type: integer
+    Id:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+    ImageUrl:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+    FileUpload:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+    ProfileType:
+      type: string
+      enum:
+        - STUDIO
+        - MODEL
+    Decision:
+      type: string
+      enum:
+        - PENDING
+        - ACCEPTED
+        - REJECTED
+    NamedItem:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    Contact:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type:
+            - string
+            - 'null'
+        email:
+          type: string
+        image:
+          type:
+            - string
+            - 'null'
+    Media:
+      type: object
+      required:
+        - id
+        - filename
+        - path
+      properties:
+        id:
+          type: string
+        filename:
+          type: string
+        path:
+          type: string
+        thumbnail:
+          type:
+            - string
+            - 'null'
+        width:
+          type:
+            - integer
+            - 'null'
+        height:
+          type:
+            - integer
+            - 'null'
+        size:
+          type:
+            - integer
+            - 'null'
+    SiteImages:
+      type: object
+      properties:
+        landingImage:
+          type: string
+        loginImage:
+          type: string
+        signupImage:
+          type: string
+    Readiness:
+      type: object
+      required:
+        - status
+        - version
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - unavailable
+        version:
+          type: string
+    AppearanceSlot:
+      type: string
+      enum:
+        - landingImage
+        - loginImage
+        - signupImage
+    PocketIdSettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        issuer:
+          type: string
+          minLength: 0
+          maxLength: 2048
+        clientId:
+          type: string
+          minLength: 0
+          maxLength: 512
+        publicUrl:
+          type: string
+          minLength: 0
+          maxLength: 2048
+        hasClientSecret:
+          type: boolean
+    ModelData:
+      type: object
+      properties:
+        height:
+          type: string
+          description: Maß in cm als Text, z. B. 172,5. / Measurement in cm as text, e.g. 172.5.
+        bust:
+          type: string
+          description: Maß in cm als Text, z. B. 172,5. / Measurement in cm as text, e.g. 172.5.
+        waist:
+          type: string
+          description: Maß in cm als Text, z. B. 172,5. / Measurement in cm as text, e.g. 172.5.
+        hips:
+          type: string
+          description: Maß in cm als Text, z. B. 172,5. / Measurement in cm as text, e.g. 172.5.
+        clothingSize:
+          type: string
+          minLength: 0
+          maxLength: 30
+        shoeSize:
+          type: string
+          minLength: 0
+          maxLength: 30
+        hair:
+          type: string
+          minLength: 0
+          maxLength: 50
+        eyes:
+          type: string
+          minLength: 0
+          maxLength: 50
+        city:
+          type: string
+          minLength: 0
+          maxLength: 100
+        travel:
+          type: string
+          minLength: 0
+          maxLength: 150
+        fee:
+          type: string
+          description: Tagessatz in EUR als Text, maximal 1000000. / Daily fee in EUR as text, up to 1000000.
+        availability:
+          type: array
+          items:
+            type: object
+            required:
+              - from
+              - to
+            properties:
+              from:
+                type: string
+                format: date
+              to:
+                type: string
+                format: date
+          minItems: 0
+          maxItems: 30
+        tfp:
+          type: string
+          enum:
+            - ''
+            - YES
+            - NO
+            - ASK
+        usage:
+          type: string
+          minLength: 0
+          maxLength: 250
+        experience:
+          type: string
+          minLength: 0
+          maxLength: 500
+        portfolioUrl:
+          type: string
+          minLength: 0
+          maxLength: 500
+        instagramUrl:
+          type: string
+          minLength: 0
+          maxLength: 500
+    ModelImage:
+      type: object
+      properties:
+        id:
+          type: string
+        path:
+          type: string
+        thumbnail:
+          type: string
+        kind:
+          type: string
+          enum:
+            - POLA
+            - CURRENT
+        isPrimary:
+          type: boolean
+    ModelImages:
+      type: object
+      required:
+        - images
+      properties:
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelImage'
+    ModelListEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - FAVORITE
+            - BLOCKED
+    ProjectFields:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 0
+          maxLength: 5000
+        date:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        location:
+          type:
+            - string
+            - 'null'
+          minLength: 0
+          maxLength: 200
+        address:
+          type: string
+          minLength: 0
+          maxLength: 500
+        isArchived:
+          type: boolean
+        isPublic:
+          type: boolean
+        showMoodboardPublicly:
+          type: boolean
+        showParticipantsPublicly:
+          type: boolean
+        showContractsPublicly:
+          type: boolean
+        showSelectionPublicly:
+          type: boolean
+        showSelectionFolders:
+          type: boolean
+        allowSelectionDownload:
+          type: boolean
+        showCallsheetPublicly:
+          type: boolean
+        showResultsPublicly:
+          type: boolean
+        showAppointmentsPublicly:
+          type: boolean
+        allowApplications:
+          type: boolean
+        allowAppointments:
+          type: boolean
+        allowGuestSelection:
+          type: boolean
+        galleryLayout:
+          type: string
+    Project:
+      type: object
+      required:
+        - id
+        - name
+        - shortCode
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type:
+            - string
+            - 'null'
+        date:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        location:
+          type:
+            - string
+            - 'null'
+          minLength: 0
+          maxLength: 200
+        address:
+          type:
+            - string
+            - 'null'
+        isArchived:
+          type: boolean
+        isPublic:
+          type: boolean
+        showMoodboardPublicly:
+          type: boolean
+        showParticipantsPublicly:
+          type: boolean
+        showContractsPublicly:
+          type: boolean
+        showSelectionPublicly:
+          type: boolean
+        showSelectionFolders:
+          type: boolean
+        allowSelectionDownload:
+          type: boolean
+        showCallsheetPublicly:
+          type: boolean
+        showResultsPublicly:
+          type: boolean
+        showAppointmentsPublicly:
+          type: boolean
+        allowApplications:
+          type: boolean
+        allowAppointments:
+          type: boolean
+        allowGuestSelection:
+          type: boolean
+        galleryLayout:
+          type: string
+        id:
+          type: string
+        shortCode:
+          type: string
+        ownerId:
+          type: string
+        owner:
+          $ref: '#/components/schemas/Contact'
+        isTemplate:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    Application:
+      type: object
+      properties:
+        id:
+          type: string
+        projectId:
+          type: string
+        userId:
+          type:
+            - string
+            - 'null'
+        name:
+          type:
+            - string
+            - 'null'
+        email:
+          type:
+            - string
+            - 'null'
+        role:
+          type:
+            - string
+            - 'null'
+        message:
+          type:
+            - string
+            - 'null'
+        portfolioUrl:
+          type:
+            - string
+            - 'null'
+        instagramUrl:
+          type:
+            - string
+            - 'null'
+        status:
+          type: string
+          enum:
+            - PENDING
+            - ACCEPTED
+            - REJECTED
+            - WITHDRAWN
+        usesModelProfile:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        modelData:
+          anyOf:
+            - $ref: '#/components/schemas/ModelData'
+            - type: 'null'
+    Participant:
+      type: object
+      properties:
+        id:
+          type: string
+        projectId:
+          type: string
+        name:
+          type: string
+        phone:
+          type:
+            - string
+            - 'null'
+        email:
+          type:
+            - string
+            - 'null'
+        role:
+          type:
+            - string
+            - 'null'
+        notes:
+          type:
+            - string
+            - 'null'
+        userId:
+          type:
+            - string
+            - 'null'
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/Media'
+        user:
+          anyOf:
+            - $ref: '#/components/schemas/Contact'
+            - type: 'null'
+    ParticipantFields:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        email:
+          oneOf:
+            - type: string
+              format: email
+            - type: string
+              enum:
+                - ''
+        phone:
+          type: string
+          minLength: 0
+          maxLength: 50
+        role:
+          type: string
+          minLength: 0
+          maxLength: 50
+        notes:
+          type: string
+          minLength: 0
+          maxLength: 5000
+    Signature:
+      type: object
+      properties:
+        id:
+          type: string
+        contractId:
+          type: string
+        signature:
+          type: string
+          minLength: 1
+          description: Base64-Signatur / Base64 signature
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        signedAt:
+          type: string
+          format: date-time
+        user:
+          anyOf:
+            - $ref: '#/components/schemas/Contact'
+            - type: 'null'
+    ContractInput:
+      type: object
+      required:
+        - title
+        - content
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        content:
+          type: string
+          minLength: 1
+          maxLength: 50000
+    Contract:
+      allOf:
+        - $ref: '#/components/schemas/ContractInput'
+        - type: object
+          properties:
+            id:
+              type: string
+            projectId:
+              type: string
+            signatures:
+              type: array
+              items:
+                $ref: '#/components/schemas/Signature'
+    SlotResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        slotId:
+          type: string
+        userId:
+          type: string
+        status:
+          $ref: '#/components/schemas/Decision'
+        user:
+          $ref: '#/components/schemas/Contact'
+    Appointment:
+      type: object
+      properties:
+        id:
+          type: string
+        projectId:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+        color:
+          type:
+            - string
+            - 'null'
+        responses:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlotResponse'
+    ScheduleItem:
+      type: object
+      properties:
+        time:
+          type: string
+          format: date-time
+        duration:
+          type:
+            - integer
+            - 'null'
+        activity:
+          type: string
+          minLength: 1
+          maxLength: 200
+        notes:
+          type:
+            - string
+            - 'null'
+        order:
+          type: integer
+          default: 0
+        id:
+          type: string
+        callsheetId:
+          type: string
+    Callsheet:
+      type: object
+      properties:
+        id:
+          type: string
+        projectId:
+          type: string
+        callTime:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        startTime:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        endTime:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        wrapTime:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        locationName:
+          type:
+            - string
+            - 'null'
+          minLength: 0
+          maxLength: 200
+        locationAddress:
+          type:
+            - string
+            - 'null'
+          minLength: 0
+          maxLength: 500
+        weatherInfo:
+          type:
+            - string
+            - 'null'
+          minLength: 0
+          maxLength: 500
+        dresscode:
+          type:
+            - string
+            - 'null'
+          minLength: 0
+          maxLength: 500
+        locationNotes:
+          type:
+            - string
+            - 'null'
+          minLength: 0
+          maxLength: 5000
+        equipmentList:
+          type:
+            - string
+            - 'null'
+          minLength: 0
+          maxLength: 5000
+        additionalNotes:
+          type:
+            - string
+            - 'null'
+          minLength: 0
+          maxLength: 5000
+        parkingInfo:
+          type:
+            - string
+            - 'null'
+          minLength: 0
+          maxLength: 2000
+        emergencyContact:
+          type:
+            - string
+            - 'null'
+          minLength: 0
+          maxLength: 100
+        emergencyPhone:
+          type:
+            - string
+            - 'null'
+          minLength: 0
+          maxLength: 50
+        scheduleItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleItem'
+    NewGroup:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 0
+          maxLength: 5000
+        isFavorite:
+          type: boolean
+    Comment:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        user:
+          $ref: '#/components/schemas/Contact'
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    Moodboard:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type:
+            - string
+            - 'null'
+        isFavorite:
+          type: boolean
+        id:
+          type: string
+        ownerId:
+          type: string
+        isArchived:
+          type: boolean
+        isLibrary:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/Decision'
+        order:
+          type: integer
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/Media'
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+    ImportFolder:
+      type: object
+      required:
+        - folderName
+      properties:
+        folderName:
+          type: string
+          minLength: 1
+          description: Unterordner aus GET /api/local-media / Subfolder from GET /api/local-media
+    DownloadManifest:
+      type: object
+      required:
+        - files
+      properties:
+        files:
+          type: array
+          items:
+            type: object
+            required:
+              - url
+              - relativePath
+            properties:
+              url:
+                type: string
+              relativePath:
+                type: string
+    SelectionImage:
+      allOf:
+        - $ref: '#/components/schemas/Media'
+        - type: object
+          properties:
+            projectId:
+              type: string
+            folderId:
+              type:
+                - string
+                - 'null'
+            capturedAt:
+              type:
+                - string
+                - 'null'
+              format: date-time
+            importedAt:
+              type: string
+              format: date-time
+            editStatus:
+              type: string
+            ratings:
+              anyOf:
+                - type: object
+                  properties:
+                    id:
+                      type: string
+                    stars:
+                      type:
+                        - integer
+                        - 'null'
+                      minimum: 1
+                      maximum: 5
+                    color:
+                      enum:
+                        - RED
+                        - YELLOW
+                        - GREEN
+                        - null
+                - type: 'null'
+    FolderInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        parentId:
+          type:
+            - string
+            - 'null'
+    Folder:
+      type: object
+      properties:
+        id:
+          type: string
+        projectId:
+          type: string
+        name:
+          type: string
+        parentId:
+          type:
+            - string
+            - 'null'
+        path:
+          type: string
+    SelectionIds:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        imageIds:
+          type: array
+          items:
+            type: string
+          minItems: 1
+      anyOf:
+        - required:
+            - ids
+        - required:
+            - imageIds
+    DownloadSelection:
+      type: object
+      properties:
+        imageIds:
+          type: array
+          items:
+            type: string
+        folderIds:
+          type: array
+          items:
+            type: string
+        mode:
+          type: string
+          enum:
+            - manifest
+      anyOf:
+        - type: object
+          required:
+            - imageIds
+          properties:
+            imageIds:
+              type: array
+              items:
+                type: string
+              minItems: 1
+        - type: object
+          required:
+            - folderIds
+          properties:
+            folderIds:
+              type: array
+              items:
+                type: string
+              minItems: 1
+    ProofList:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        submittedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        picks:
+          type: array
+          items:
+            type: object
+            properties:
+              imageId:
+                type: string
+              stars:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 1
+                maximum: 5
+              color:
+                enum:
+                  - RED
+                  - YELLOW
+                  - GREEN
+                  - null
+              included:
+                type: boolean
+        notes:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              imageId:
+                type: string
+              text:
+                type: string
+              x:
+                type:
+                  - number
+                  - 'null'
+              y:
+                type:
+                  - number
+                  - 'null'
+              done:
+                type: boolean
+    ResultFile:
+      allOf:
+        - $ref: '#/components/schemas/Media'
+        - type: object
+          properties:
+            folderId:
+              type:
+                - string
+                - 'null'
+            projectId:
+              type: string
+            isVideo:
+              type: boolean
+            duration:
+              type:
+                - number
+                - 'null'
+            createdAt:
+              type: string
+              format: date-time
+    ResultUpload:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+        relativePath:
+          type: string

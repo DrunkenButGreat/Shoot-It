@@ -1,5 +1,9 @@
 # PhotoShoot Organizer - Implementation Complete Summary
 
+> Historischer Projektstand. Die aktuelle [Dokumentation](README.md#dokumentation) und die [API-Referenz](swagger.yml) beschreiben die heute unterstützten Abläufe.
+>
+> Historical document. See the [current documentation](README.en.md#documentation) and [API reference](swagger.yml) for supported workflows.
+
 ## 🎉 Project Status: 7 Core Modules Fully Implemented
 
 This document summarizes the implementation progress of the PhotoShoot Organizer application based on SPECIFICATION.md v2.0.
